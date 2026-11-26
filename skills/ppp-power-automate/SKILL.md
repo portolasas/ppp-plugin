@@ -26,3 +26,5 @@ Knowledge with a status per statement: **[B]** observed in the tenant, **[D]** M
 | Teams, Outlook, To Do, Graph | [references/teams-outlook.md](references/teams-outlook.md) |
 | Custom connector: planning one (DLP group), creating it, where its files live | [references/custom-connectors.md](references/custom-connectors.md) |
 | Error message → cause → fix, and the checks of `ppp verify` | [references/errors.md](references/errors.md) |
+
+Running an Office Script from a flow (Run script from SharePoint library, its environment variables, parameters and result): skill ppp-office-scripts, `references/flow.md`.

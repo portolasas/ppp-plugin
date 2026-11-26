@@ -164,6 +164,13 @@ def parts() -> list[Part]:
         found.append(Part("pac", "ppp unpack, ppp pack", False,
                           "comes with the VS Code extension Power Platform Tools: enable it under Agents view > "
                           "Customizations > Extensions and sign in when it asks"))
+    try:  # Office Scripts: the Node and the TypeScript of VS Code (entwurf/OFFICE_SCRIPTS.md OS-4)
+        from . import osts
+        command, _, ts = osts.runtime()
+        found.append(Part("TypeScript of VS Code", "ppp osts (Office Scripts)", True,
+                          f"{command[0]}, TypeScript {osts.typescript_version(ts)}"))
+    except ToolError as ex:
+        found.append(Part("TypeScript of VS Code", "ppp osts (Office Scripts)", False, str(ex)))
     found.append(Part("playwright", "ppp walk", "playwright" not in missing, "", package="playwright"))
     e = edge()
     found.append(Part("Microsoft Edge", "ppp walk", bool(e), str(e) if e else "install Microsoft Edge"))

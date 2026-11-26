@@ -16,7 +16,8 @@ connector a test does not give a replica (Get items, Create item, AI Builder …
 administration for setup flows.
 The built-in HTTP action calls `Lauf.http`, a function (methode, uri, kopf, body) -> (code, body) the test sets; other
 connectors answer through `Lauf.connectoren[(api, operationId)]`, a function (parameter) -> (code, body). Outlook
-"Send an email (V2)" is there already and collects its parameters in `Lauf.mails`.
+"Send an email (V2)" is there already and collects its parameters in `Lauf.mails`. `Lauf.office_skripte()` lets Run script
+run the Office Scripts of the project locally (ppp osts run).
 Assumed from the documentation, not confirmed in a tenant (PA-20261110-MAC-01): `Until` goes on after a failed
 iteration, and its last iteration decides its status; custom date formats of yyyy MM dd HH mm ss with literal
 characters; `sort()` in ordinal order; `convertToUtc` refuses a time with Z; `Switch` takes the case that equals the
@@ -1126,6 +1127,58 @@ class Lauf:
         self.mails = []  # parameters of each "Send an email (V2)"
         # replicas of other connectors: (api, operationId) -> fn(parameter) -> (code, body); a test adds its own
         self.connectoren = {("shared_office365", "SendEmailV2"): lambda p: (self.mails.append(p), (200, {}))[1]}
+        self.skriptlaeufe = []  # per Run script: (script, parameters, result or error) after office_skripte()
+
+    def office_skripte(self, ordner=None, arbeitsmappe=None, skript=None):
+        """Run script and Run script from SharePoint library run the script of components/office-scripts/ whose
+        parameters fit the action's ScriptParameters, locally with ppp osts run (Node and TypeScript of VS Code,
+        entwurf/OFFICE_SCRIPTS.md OS-7). skript: the file name for every call, or {value of scriptId: file name} when
+        several scripts take the same parameters (adapters do). arbeitsmappe: an .xlsx or .json the script runs
+        against, fresh for each call. Answer as the connector: 200 with {"result", "logs"}, a runtime error 400 with
+        its message."""
+        import sys as _sys
+        _sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from ppplib import osts
+        ordner = Path(ordner) if ordner else PROJEKT / "components" / "office-scripts"
+        verfuegbar = {}
+        for p in sorted(ordner.glob("*.ts")):
+            parameter = osts.main_params(p.read_text(encoding="utf-8-sig"))
+            if parameter is not None:
+                verfuegbar[p.name] = parameter
+
+        def ausfuehren(p):
+            werte = {}
+            for k, v in p.items():  # ScriptParameters/<name> or ScriptParameters/<name>/<property> of an object
+                if k.startswith("ScriptParameters/"):
+                    *pfad, letzter = k.split("/")[1:]
+                    ziel = werte
+                    for teil in pfad:
+                        ziel = ziel.setdefault(teil, {})
+                    ziel[letzter] = v
+            if isinstance(p.get("ScriptParameters"), dict):
+                werte.update(p["ScriptParameters"])
+            if isinstance(skript, dict):
+                passend = [skript[p.get("scriptId")]] if p.get("scriptId") in skript else []
+            else:
+                passend = [skript] if skript else osts.matching(verfuegbar, set(werte))
+            if len(passend) != 1:
+                raise AssertionError(f"Run script: {len(passend)} Scripts in {ordner} passen zu den Parametern "
+                                     f"{sorted(werte)} ({', '.join(passend) or 'keines'}); office_skripte(skript=…) ordnet zu")
+            mappe = osts.load_workbook(Path(arbeitsmappe)) if arbeitsmappe else None
+            lauf = osts.run(ordner / passend[0], werte, mappe).get("run") or {}
+            if not lauf.get("ran"):
+                raise AssertionError(f"Run script {passend[0]}: nicht gelaufen ({lauf.get('why')})")
+            if lauf.get("error"):
+                fehler = lauf["error"]
+                meldung = f"Runtime error: Line {fehler['line']}: {fehler['message']}" if fehler.get("line") else fehler["message"]
+                self.skriptlaeufe.append((passend[0], werte, meldung))
+                return 400, {"message": meldung}
+            self.skriptlaeufe.append((passend[0], werte, lauf.get("result")))
+            return 200, {"result": lauf.get("result"), "logs": lauf.get("logs", [])}
+
+        for operation in ("RunScriptProd", "RunScriptProdV2"):
+            self.connectoren[("shared_excelonlinebusiness", operation)] = ausfuehren
+        return verfuegbar
 
     # Ausgaben
     def _eintrag(self, name):

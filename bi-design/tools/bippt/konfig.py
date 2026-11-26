@@ -36,12 +36,13 @@ IST_MAC = sys.platform == "darwin"
 IST_WIN = os.name == "nt"
 
 _MAC_ASSETS = HEIM / "Library/Mobile Documents/com~apple~CloudDocs/Arbeit/BrandDesign"
+_WIN_ASSETS = HEIM / "iCloudDrive/Arbeit/BrandDesign"  # iCloud für Windows
 VORLAGE_NAME = "BI_Vorlage_16x9.pptx"
 BIBLIOTHEK_NAME = "BI_Slide_Library.pptx"
 
 
 def _standard():
-    asset = _MAC_ASSETS if (IST_MAC and _MAC_ASSETS.is_dir()) else None
+    asset = next((p for ist, p in ((IST_MAC, _MAC_ASSETS), (IST_WIN, _WIN_ASSETS)) if ist and p.is_dir()), None)
     render = (HEIM / "Documents" / "BI-PPT-Render") if IST_MAC else (HOME / "render")
     return {
         "asset_root": str(asset) if asset else "",

@@ -1,7 +1,7 @@
 ---
 id: {{id}}
 title: {{title}}
-area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | solutions | vscode | general>
+area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | office-scripts | solutions | vscode | general>
 status: open
 scope: platform
 tags: <tag, tag>

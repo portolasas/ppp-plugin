@@ -4,6 +4,14 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.28.1 – 2026-11-26
+- **Windows:** Ohne `asset_root` in der Konfiguration gilt BrandDesign in iCloud für Windows
+  (`%USERPROFILE%\iCloudDrive\Arbeit\BrandDesign`) als Standard, wie unter macOS der Ordner in iCloud.
+- **Fehler:** Die acht Brand-Icons mit Leerzeichen vor `.png` (siehe 2.11.0) legt iCloud für Windows mit Unterstrich ab
+  (`heart-wave_.png`); `Marke.icon_pfad` findet sie jetzt, und im Icon-Paket heißen sie ohne Leerzeichen und Unterstrich.
+  `icon_pfad` nimmt den Namen ohne Leerzeichen am Ende (wie in `icons.txt`) und sucht zuerst die Datei in BrandDesign,
+  dann im Icon-Paket.
+
 ## 0.27.4 – 2026-11-17
 - `reference/plattformen.md` › Power BI: ein Bericht hat eine Fläche auf jeder Seite und in jedem Visual, weiß
   (Vorgabe) oder Dunkelgrün; auf Dunkelgrün die Diagrammfarben mit mindestens 4,4:1; Farben mit Bedeutung sind

@@ -243,6 +243,173 @@ def cmd_pbi(a) -> int:
     return 1 if rep.errors else 0
 
 
+def _osts_line(script: Path, base: Path, f: dict) -> str:
+    where = f"{gitutil.rel(base, script) if base in script.parents else script.name}" + (f":{f['line']}:{f['col']}" if f.get("line") else "")
+    return f"{where} [{f['rule']}] {f['message']}"
+
+
+def _osts_signature(sig: dict | None) -> str:
+    if not sig:
+        return "no main"
+    params = ", ".join(f"{p['name']}{'' if p['required'] else '?'}: {p['type']}" for p in sig["params"])
+    return f"main(workbook{', ' + params if params else ''}){': ' + sig['returnType'] if sig.get('returns') is not None else ''}"
+
+
+def _osts_report(rep: Report, script: Path, base: Path, response: dict) -> None:
+    for f in response["findings"]:
+        rep.add({"WARNING": "WARN"}.get(f["level"], f["level"]), _osts_line(script, base, f))
+    errors = sum(f["level"] == "ERROR" for f in response["findings"])
+    if not errors:
+        rep.ok(f"{script.name}: {_osts_signature(response.get('signature'))}"
+               + ("; result for Power Automate as body/result" if (response.get("signature") or {}).get("returns") is not None else ""))
+
+
+def cmd_osts(a) -> int:
+    """Office Scripts (entwurf/OFFICE_SCRIPTS.md OS-2, OS-3, OS-8, OS-9)."""
+    from . import osts
+    root = _project_or_none(a.project)
+    base = root or Path.cwd()
+    folder = base / osts.FOLDER
+
+    def script_path(given: str, suffix: str = ".ts") -> Path:
+        if not given:
+            raise ToolError(f"ppp osts {a.action} needs the {suffix} file")
+        path = Path(given)
+        for candidate in (path, base / path, folder / path):
+            if candidate.is_file():
+                return candidate.resolve()
+        raise ToolError(f"Not found: {given}")
+
+    if len(a.target) > 1 and a.action != "check":
+        raise ToolError(f"ppp osts {a.action} takes one file, not {len(a.target)}")
+    target = a.target[0] if a.target else ""
+    if a.action == "new":
+        if not root:
+            raise ToolError("ppp osts new works in a ppp project (project.json)")
+        print("\n".join(osts.new(root, target, a.pattern, a.title, a.since)))
+        return 0
+    if a.action == "unpack":
+        source = script_path(target, ".osts")
+        data = osts.read_osts(source)
+        out = Path(a.out) if a.out else source.with_suffix(".ts")
+        if out.exists():
+            raise ToolError(f"Exists already: {out}; give --out")
+        out.write_bytes(data["body"].replace("\r\n", "\n").encode("utf-8"))
+        print(f"Code of {source.name} (format {data.get('version', '?')}) written to {out}. Add it to the inventory and run "
+              "ppp osts check.")
+        return 0
+    if a.action == "check":
+        targets = [Path(t) for t in a.target] or [folder]
+        files = []
+        for t in targets:
+            t = t if t.is_absolute() or t.exists() else base / t
+            files += sorted(t.glob("*.ts")) if t.is_dir() else [t]
+        if not files:
+            raise ToolError(f"No .ts file in {', '.join(str(t) for t in targets)}")
+        rep = Report("ppp osts check")
+        version = ""
+        for f in files:
+            response = osts.check(f.resolve())
+            version = response["typescript"]
+            _osts_report(rep, f.resolve(), base.resolve(), response)
+        lines = [f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines]
+        print("\n".join(lines[:a.max_findings]))
+        if len(lines) > a.max_findings:
+            print(f"... {len(lines) - a.max_findings} more findings")
+        print(f"Checked {len(files)} scripts with TypeScript {version} of VS Code against the ExcelScript API "
+              "(Office Scripts compile with 4.0.3).")
+        print(rep.result())
+        return 1 if rep.errors else 0
+
+    script = script_path(target)
+    rep = Report(f"ppp osts {a.action}")
+    if a.action == "pack":
+        response = osts.check(script)
+        _osts_report(rep, script, base.resolve(), response)
+        if rep.errors:
+            print("\n".join(f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines))
+            print("Not packed: the check found errors.")
+            print(rep.result())
+            return 1
+        name = a.name or _library_name(folder, script) or script.stem
+        out = Path(a.out) if a.out else (root / "exchange" if root else script.parent) / f"{name}.osts"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(osts.osts_text(script.read_text(encoding="utf-8-sig"), response["signature"], a.description).encode("utf-8"))
+        print("\n".join(f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines))
+        print(f"Packed {script.name} as {out} (format {osts.OSTS_VERSION}, parameters from main). Whether an uploaded .osts "
+              "runs is open [O] until observed (skill ppp-office-scripts, references/library.md); the proven way is to paste "
+              "the code in Excel.")
+        return 0
+
+    # run
+    params = osts.parse_params(a.param, a.file, a.text, a.params, base)
+    source = (Path(a.workbook) if Path(a.workbook).is_absolute() else base / a.workbook) if a.workbook else None
+    workbook = osts.load_workbook(source) if source else None
+    response = osts.run(script, params, workbook, timeout=a.timeout)
+    _osts_report(rep, script, base.resolve(), response)
+    ran = response.get("run") or {}
+    if not ran.get("ran"):
+        print("\n".join(f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines))
+        print(f"Not run: {ran.get('why', 'unknown')}.")
+        print(rep.result())
+        return 1
+    seconds = ran["durationMs"] / 1000
+    if ran.get("error"):
+        err = ran["error"]
+        rep.error(("Timeout: " if err.get("timeout") else "Runtime error: ") + (f"Line {err['line']}: " if err.get("line") else "")
+                  + err["message"])
+    else:
+        size = ran.get("resultBytes", 0)
+        if size > osts.RESPONSE_LIMIT:
+            rep.error(f"The result is {size:,} bytes; Excel answers at most 5 MB (\"The response payload size has exceeded the "
+                      "limit\"): return less or split the work over several calls")
+        rep.ok(f"Ran main in {ran['durationMs']:.0f} ms locally: result {size:,} bytes, {len(ran['logs'])} log lines"
+               + ("" if seconds < FLOW_SECONDS_HINT else f"; locally already {seconds:.0f} s, a flow stops after 120 s"))
+        stats = (ran.get("workbook") or {}).get("stats") or {}
+        if stats.get("formulasNotCalculated"):
+            rep.info(f"{stats['formulasNotCalculated']} formulas written, not calculated locally (their values are \"\")")
+        if stats.get("formatting"):
+            rep.info(f"{stats['formatting']} formatting calls counted, not applied locally")
+        if stats.get("textsConverted"):
+            rep.info(f"{stats['textsConverted']} texts written as Excel reads them (a number, TRUE or FALSE, an ISO date, + or - "
+                     "as a formula); to keep a text, set the number format @ first or pass the value with its type")
+    print("\n".join(f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines))
+    for line in ran["logs"][:20]:
+        print("  log " + line)
+    if len(ran["logs"]) > 20:
+        print(f"  ... {len(ran['logs']) - 20} more log lines")
+    body = {"result": ran.get("result"), "logs": ran["logs"]}
+    if a.out:
+        Path(a.out).write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"body of the action (result, logs) written to {a.out}")
+    if not ran.get("error"):
+        text = json.dumps(ran.get("result"), ensure_ascii=False, indent=1)
+        print("result: " + (text if len(text) <= a.max else text[:a.max] + f"\n... {len(text) - a.max:,} more characters (--out)"))
+    if a.save:
+        target = Path(a.save) if Path(a.save).is_absolute() else base / a.save
+        osts.save_workbook(ran["workbook"] if ran.get("workbook") else {}, target, source)
+        print(f"workbook after the run written to {target}")
+    print(rep.result())
+    return 1 if rep.errors else 0
+
+
+FLOW_SECONDS_HINT = 60  # a local run this long leaves little room in the 120 s of a flow, which is slower
+
+
+def _library_name(folder: Path, script: Path) -> str | None:
+    """The file name in the library from the inventory row of the script, without .osts."""
+    from . import structure
+    readme = folder / "README.md"
+    if not readme.is_file():
+        return None
+    for line in readme.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) > 1 and structure.SCRIPT_CELL.search(cells[0]) and structure.SCRIPT_CELL.search(cells[0]).group(1) == script.name:
+            m = re.search(r"`?([^`|]+?)\.osts`?", cells[1])
+            return m.group(1).strip() if m and "<" not in m.group(1) else None
+    return None
+
+
 def cmd_formulas(a) -> int:
     root = _project_or_none(a.project)
     src = Path(a.file) if a.file else (root / "components" / "power-apps" / "theme" / "App.Formulas.en-US.txt" if root else None)
@@ -955,11 +1122,11 @@ def build_parser() -> argparse.ArgumentParser:
         c.add_argument("--all", action="store_true", help="check every flow, not only changed ones")
         c.add_argument("--with-apps", action="store_true", help="apps stay in the package (move to test or production only)")
 
-    c = command("verify", cmd_verify, "Check the solution folder against the base (C1-C14) without packing; "
+    c = command("verify", cmd_verify, "Check the solution folder against the base (C1-C15) without packing; "
                                       "a version not raised yet (C5) is only a hint, ppp pack raises it.")
     check_args(c)
 
-    c = command("pack", cmd_pack, "Set the version, check (C1-C14) and pack the solution (default: the transfer solution, else "
+    c = command("pack", cmd_pack, "Set the version, check (C1-C15) and pack the solution (default: the transfer solution, else "
                                   "the main solution) with pac to exchange/ with a report.")
     c.add_argument("--version", required=True, dest="version", help="new four-part version, e.g. 1.0.0.23")
     c.add_argument("--label", default="", help="short label in the file name")
@@ -1078,6 +1245,37 @@ def build_parser() -> argparse.ArgumentParser:
                                                        "(default: components/power-bi)")
     c.add_argument("--max", type=int, default=400, help="lines shown (default 400)")
 
+    c = command("osts", cmd_osts, "Office Scripts in components/office-scripts/ (skill ppp-office-scripts): check them "
+                                  "(types against the ExcelScript API, rules of Office Scripts and of a flow, signature for "
+                                  "Power Automate), run one locally as Run script does, create one from a pattern, build or "
+                                  "read an .osts. Uses the Node and the TypeScript of VS Code.", False)
+    c.add_argument("action", choices=("check", "run", "new", "pack", "unpack"),
+                   help="check: findings, exit code 1 on errors; run: check, then main(workbook, …) locally; new: a script "
+                        "from a pattern with its inventory row; pack: the .osts for the library; unpack: the code of an .osts")
+    c.add_argument("target", nargs="*", default=[],
+                   help="check: scripts or folders (default components/office-scripts); run, pack: the script; new: the "
+                        "script name; unpack: the .osts")
+    c.add_argument("--param", action="append", default=[], metavar="NAME=VALUE",
+                   help="run: a parameter of main (JSON if it parses, else text); repeatable")
+    c.add_argument("--params", default=None, help="run: all parameters as a JSON object, or a file with one")
+    c.add_argument("--file", action="append", default=[], metavar="NAME=PATH",
+                   help="run: a parameter with the content of a file as base64, as Get file content gives $content")
+    c.add_argument("--text", action="append", default=[], metavar="NAME=PATH", help="run: a parameter with the text of a file")
+    c.add_argument("--workbook", default=None,
+                   help="run: .xlsx, .xlsm or .json to run against (default: an empty workbook Host.xlsx)")
+    c.add_argument("--save", default=None, help="run: write the workbook after the run (.xlsx keeps the formatting of --workbook, or .json)")
+    c.add_argument("--out", default=None, help="run: the body of the action {result, logs} as JSON; pack: the .osts (default "
+                                               "exchange/<file name in the library>.osts); unpack: the .ts")
+    c.add_argument("--max", type=int, default=4000, help="run: characters of the result shown (default 4000)")
+    c.add_argument("--max-findings", type=int, default=200, help="check: findings shown (default 200)")
+    c.add_argument("--timeout", type=float, default=300, help="run: seconds before the local run stops (default 300)")
+    c.add_argument("--pattern", choices=("adapter", "table-read", "table-write", "compute"), default="adapter",
+                   help="new: adapter (a file as base64 to rows), table-read, table-write or compute (no workbook)")
+    c.add_argument("--title", default=None, help="new: title in the script and the inventory")
+    c.add_argument("--since", default="", help="new: package that adds the script, e.g. 001")
+    c.add_argument("--name", default=None, help="pack: file name in the library without .osts (default: from the inventory)")
+    c.add_argument("--description", default="", help="pack: description of the script")
+
     c = command("formulas", cmd_formulas, "Convert App.Formulas from en-US to de-DE and check brackets.", False)
     c.add_argument("file", nargs="?", default="", help="App.Formulas in en-US (default: components/power-apps/theme/App.Formulas.en-US.txt)")
     c.add_argument("--out", default="", help="target file (default: same name with .de-DE.txt)")
@@ -1087,7 +1285,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file", help=".msg file, e.g. in exchange/ or inputs/")
     c.add_argument("--out", default="", help="folder for the attachments (equal names are numbered)")
 
-    c = command("run", cmd_run,"Run a project generator or test with the central building blocks (bausteine, pfx, versionen, wdl_sim).", False)
+    c = command("run", cmd_run,"Run a project generator or test with the central building blocks (bausteine, pfx, versionen, wdl_sim, office_scripts).", False)
     c.add_argument("script", help="script path relative to the project")
     c.add_argument("args", nargs=argparse.REMAINDER, help="arguments for the script")
 

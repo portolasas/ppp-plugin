@@ -15,12 +15,16 @@ ppp adopts single skills of other packages as templates and adapts them (PLUGIN 
 ## Icon
 `.claude-plugin/icon.png`: the icon `tools` of the Boehringer Ingelheim icon set (white variant, `Icons_white/tools.png`), on Dark Green `#08312A` of the Boehringer Ingelheim brand tokens, 512×512 px (author's choice, 2026-10-25). A brand asset of Boehringer Ingelheim, not under the licences below.
 
+## Typings of Office Scripts
+`tools/osts/office-scripts-docs.d.ts` is the file `generate-docs/script-inputs/office-scripts-docs.d.ts` of [OfficeDev/office-scripts-docs-reference](https://github.com/OfficeDev/office-scripts-docs-reference) (blob `a2ea76f0e65faab8bd70e2fcd683c9e00502b6bd`, last changed in commit `d3f2a78f5da87c3df291b034cebce6c29764e639` of 2026-01-14), unchanged. `ppp osts` type checks Office Scripts against it (entwurf/OFFICE_SCRIPTS.md OS-5, decision of the author on 2026-11-25). The repository puts its code under the MIT License (`LICENSE-CODE`, notice below) and its documentation under Creative Commons Attribution 4.0 International (`LICENSE`, https://creativecommons.org/licenses/by/4.0/); the comments in the file are documentation by Microsoft, attributed here and not changed.
+
 ## Licences
-All three sources are under the MIT License with these copyright notices:
+All four sources are under the MIT License with these copyright notices:
 
 - Copyright (c) 2026 Matt Pocock (mattpocock/skills)
 - Copyright (c) 2024 OpenSpec Contributors (Fission-AI/OpenSpec)
 - Copyright (c) 2025 Jesse Vincent (obra/superpowers)
+- Copyright (c) Microsoft Corporation (OfficeDev/office-scripts-docs-reference, `LICENSE-CODE`)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

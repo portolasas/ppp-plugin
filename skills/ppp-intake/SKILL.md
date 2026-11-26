@@ -13,7 +13,7 @@ Projects with a `.ppp/` folder come from PPP 0.17. They are adopted by the trans
 Ask on one round of cards, each with your recommendation:
 - name, and purpose in one or two sentences;
 - prefix: letters and digits, put before every flow, list and component (`ASUM_Setup`, `ASUM_Rollen`);
-- modules: power-automate, power-apps, sharepoint, power-bi, copilot-studio;
+- modules: power-automate, power-apps, sharepoint, power-bi, copilot-studio, office-scripts;
 - mode: recommend **small** for a few flows or a single screen, **medium** for a typical solution (an app with 5–6 screens and 3–4 flows), **large** when several teams, many lists or a formal concept are involved; the user confirms;
 - language of handbook and training (the end users' language);
 - storage, where the project data lives: **GitHub** (private repository), **local folder** (git without a remote, no server, backups on request) or **Bitbucket** (in preparation: starts as local folder); recommend the storage of the user's other ppp projects. Each one's way: [references/storage.md](references/storage.md).

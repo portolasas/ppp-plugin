@@ -18,7 +18,7 @@ from .report import Report
 
 STRUCTURE_VERSION = 2  # 2 since 09.11.: storage in project.json (ABLAGE AB-9)
 TEMPLATES = Path(__file__).resolve().parent.parent.parent / "templates"
-MODULES = ("power-automate", "power-apps", "sharepoint", "power-bi", "copilot-studio")
+MODULES = ("power-automate", "power-apps", "sharepoint", "power-bi", "copilot-studio", "office-scripts")
 MODES = ("small", "medium", "large", "quick")
 PROJECT_MODES = ("small", "medium", "large")  # quick: one change to existing material, without the project core (SCHNELLMODUS)
 TRAINING_FORMATS = ("word", "powerpoint", "both")  # optional; ppp-docs asks before the documents for users are built
@@ -47,10 +47,11 @@ MODULE_PARTS = {
     "power-automate": {"README.md", "templates", "generator", "connectors"},
     "power-apps": {"README.md", "screens", "theme", "assets", "generator"},
     "sharepoint": {"README.md", "schema.json", "generator"},
+    "office-scripts": {"README.md", "APPROACH.md", "generator"},  # and <script>.ts (OFFICE_SCRIPTS OS-1)
 }
 NUMBERED = re.compile(r"^(\d{3})-[a-z0-9]+(?:-[a-z0-9]+)*$")
 AREAS = {"power-automate": "PA", "power-apps": "PAPPS", "sharepoint": "SP", "power-bi": "PBI", "copilot-studio": "CS",
-         "solutions": "SOL", "vscode": "VSC", "general": "GEN"}
+         "office-scripts": "OS", "solutions": "SOL", "vscode": "VSC", "general": "GEN"}
 
 
 def fill(text: str, values: dict) -> str:
@@ -740,6 +741,8 @@ def _components(root: Path, config: dict, rep: Report, quick: bool = False) -> l
                         continue
                     if m == "power-automate" and p.is_file() and p.suffix == ".md":
                         continue  # <flow>.md
+                    if m == "office-scripts" and p.is_file() and p.suffix == ".ts":
+                        continue  # <script>.ts
                     rep.error(f"S components/{m}/{p.name}: not part of the module structure")
                 # a custom connector is a component of its own that other projects reuse: one folder each with its
                 # definition, script, test bodies and README (GEN-20261110-MAC-02)
@@ -748,7 +751,36 @@ def _components(root: Path, config: dict, rep: Report, quick: bool = False) -> l
                 if loose:
                     rep.error(f"S components/{m}/connectors/{loose[0]}: a custom connector has its own folder, "
                               f"components/{m}/connectors/<name>/")
+            if m == "office-scripts" and folder.is_dir() and (folder / "README.md").is_file():
+                _script_inventory(folder, rep)
     return modules
+
+
+SCRIPT_CELL = re.compile(r"(?<![\w./-])([\w.-]+\.ts)(?![\w.])")
+
+
+def script_rows(readme: str) -> list[str]:
+    """The scripts the inventory of components/office-scripts/ names: the .ts file in the first cell of a table row."""
+    names = []
+    for line in readme.splitlines():
+        cells = line.strip().strip("|").split("|") if line.lstrip().startswith("|") else []
+        found = SCRIPT_CELL.search(cells[0]) if cells else None
+        if found and found.group(1) not in names:
+            names.append(found.group(1))
+    return names
+
+
+def _script_inventory(folder: Path, rep: Report) -> None:
+    """components/office-scripts/README.md is the inventory: a row per script, a file per row (OFFICE_SCRIPTS OS-1)."""
+    listed = script_rows((folder / "README.md").read_text(encoding="utf-8"))
+    files = sorted(p.name for p in folder.glob("*.ts") if p.is_file())
+    for name in files:
+        if name not in listed:
+            rep.error(f"S components/office-scripts/{name}: not in the inventory; add its row to README.md (file in the "
+                      "library, parameters, returns, since)")
+    for name in listed:
+        if name not in files:
+            rep.error(f"S components/office-scripts/README.md names {name}, the file is missing")
 
 
 def _solution_folders(root: Path, config: dict, rep: Report) -> None:
@@ -1090,7 +1122,7 @@ def new(root: Path, kind: str, title: str, machine: str = "MAC") -> Path:
         path = folder / f"{lesson_id}.md"
         text = fill((TEMPLATES / "files" / "lesson.md").read_text(encoding="utf-8"),
                     {"id": lesson_id, "title": rest.strip(), "date": today}).replace(
-            "area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | solutions | vscode | general>",
+            "area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | office-scripts | solutions | vscode | general>",
             f"area: {area.strip()}")
     else:
         raise ToolError(f"Unknown kind {kind}")

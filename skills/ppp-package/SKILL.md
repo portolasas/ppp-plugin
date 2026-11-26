@@ -35,12 +35,13 @@ If `ppp verify` reports C14 (an app in the solution), the first package removes 
 - **Flows**: edit the workflow JSON in `solution/<UniqueName>/Workflows/`. `ppp inventory <flow>` first, then read only the line ranges you change. Connector actions come only from actions the designer saved (in the scaffold or another flow), never invented. For larger flows a generator in `components/power-automate/generator/` writes the JSON (`ppp run <script>`); keep its output byte-stable.
 - **Lists**: change `components/sharepoint/schema.json`, check with `ppp schema`, then `ppp setupflow` writes the setup flow; lists change only through a run of it.
 - **Screens**: YAML in `components/power-apps/screens/` (generator with the central blocks `bausteine`, `pfx`, `versionen` via `ppp run`), App.Formulas in `theme/`. They reach the app by "paste code", not by the package.
+- **Office Scripts**: `components/office-scripts/<name>.ts`, checked with `ppp osts check` and run on real input with `ppp osts run` (skill ppp-office-scripts). They reach the script library by its card, not by the package: a task of the package beside the import.
 - Load the module skill before building in a module. Keep the inventory READMEs and `<flow>.md` in `components/` current as you go.
 
 Done when every build task in `tasks.md` is ticked.
 
 ## 4. Check locally
-`ppp verify` (C1–C14; with `--retry-none` for the writing actions of a setup flow), `ppp canvas` for screens, the project's tests and simulations with `ppp run tests/…`. Report only the result lines in the chat. A test is worth writing only where it is cheaper than finding the error after the import.
+`ppp verify` (C1–C15; with `--retry-none` for the writing actions of a setup flow), `ppp canvas` for screens, the project's tests and simulations with `ppp run tests/…`. Report only the result lines in the chat. A test is worth writing only where it is cheaper than finding the error after the import.
 
 Done when `ppp verify` ends with RESULT: OK or OK WITH WARNINGS and you can give the reason for each warning. That the version is not raised yet (C5) is only a hint here; `ppp pack` raises it.
 

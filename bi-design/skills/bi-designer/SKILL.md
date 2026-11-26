@@ -24,7 +24,8 @@ Brand profile: **boehringer-ingelheim** – [MARKE.md](marken/boehringer-ingelhe
 Assets are **not** part of this skill (size, licence). Asset root in this order:
 1. `asset_root` in `~/.bi-design/config.json` (per computer; `bippt konfig --setze asset_root=<folder>` with the tool
    of the skill bi-ppt in this plugin, or edit the JSON),
-2. macOS default `~/Library/Mobile Documents/com~apple~CloudDocs/Arbeit/BrandDesign`,
+2. default in iCloud: macOS `~/Library/Mobile Documents/com~apple~CloudDocs/Arbeit/BrandDesign`, Windows
+   `%USERPROFILE%\iCloudDrive\Arbeit\BrandDesign`,
 3. otherwise ask once and save the path as `asset_root` there.
 Relative paths inside the root: `assets` in tokens.json. Copy only used files into the deliverable or
 project (`design/assets/`), never whole icon sets; font files never into shared/public places or repos.

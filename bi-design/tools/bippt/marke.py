@@ -30,6 +30,12 @@ _NOTSTAND = {
 }
 
 
+def _icon_name(stem):
+    """Name des Icons zum Dateinamen: Acht Dateien der Marke tragen ein Leerzeichen vor .png („heart-wave .png“),
+    iCloud für Windows legt sie mit Unterstrich ab („heart-wave_.png“)."""
+    return stem[:-1] if stem.endswith((" ", "_")) else stem
+
+
 ICON_PAKET = PLUGIN / "icons" / "bi_icons.json"  # Skill-Paket für Copilot: 350 Dateien reichen nicht für einzelne Icons
 _PAKET = {}
 
@@ -48,7 +54,7 @@ def icon_paket_bauen(root, ziel, groesse=192):
             raise SystemExit(f"Icon {datei.stem}: Varianten unterscheiden sich nicht nur in der Farbe")
         puffer = io.BytesIO()
         maske.resize((groesse, groesse), Image.LANCZOS).save(puffer, "PNG", optimize=True)
-        icons[datei.stem] = base64.b64encode(puffer.getvalue()).decode("ascii")
+        icons[_icon_name(datei.stem)] = base64.b64encode(puffer.getvalue()).decode("ascii")
     Path(ziel).parent.mkdir(parents=True, exist_ok=True)
     Path(ziel).write_text(json.dumps({"farben": farben, "icons": icons}, sort_keys=True), encoding="utf-8")
     return len(icons)
@@ -136,13 +142,16 @@ class Marke:
         return [self.farben[n] for n in self.rollen.get("chartSequence", []) if n in self.farben]
 
     def icon_pfad(self, name, variante="darkgreen"):
-        for n in (name, name + " "):  # im Icon-Paket der Marke heißt eine Datei „heart-wave .png“
-            if self.asset_root:
-                muster = self.assets.get("icons", "Icons_<v>/<name>.png")
-                rel = muster.split("<")[0] + variante + "/" + n + ".png"  # "Icons_" + variante + "/" + name
-                p = self.asset_root / rel
+        """Datei des Icons: zuerst im Ordner BrandDesign, dann aus dem Icon-Paket."""
+        name = name.strip()  # icons.txt führt die acht Namen mit dem Leerzeichen ihrer Dateien
+        namen = (name, name + " ", name + "_")  # Dateinamen mit Leerzeichen oder Unterstrich: _icon_name
+        if self.asset_root:
+            muster = self.assets.get("icons", "Icons_<v>/<name>.png")
+            for n in namen:
+                p = self.asset_root / (muster.split("<")[0] + variante + "/" + n + ".png")  # Icons_<variante>/<name>.png
                 if p.is_file():
                     return p
+        for n in namen:
             p = _aus_paket(n, variante)
             if p:
                 return p

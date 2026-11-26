@@ -1,7 +1,7 @@
-"""Checks of a solution folder before packing (successor of PPP-CHECK C1–C11, plus C12–C14).
+"""Checks of a solution folder before packing (successor of PPP-CHECK C1–C11, plus C12–C15).
 
 The base is a git commit (default: the commit that brought the current solution version, see gitutil.base_commit).
-Flow checks C7–C13 run on changed flows; with check_all on every flow.
+Flow checks C7–C13 and C15 (Office Scripts) run on changed flows; with check_all on every flow.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 import xml.dom.minidom
 from pathlib import Path
 
-from . import flows, refpaths
+from . import flows, osts, refpaths
 from .gitutil import read_blobs, rel, tracked_files, version_of
 from .report import Report
 
@@ -162,7 +162,8 @@ def schema_patterns(schema, found: set | None = None) -> set:
     return found
 
 
-def check_flow(rep: Report, short: str, text: str, base_text: str | None, retry_none: list[str], retry_seen: set) -> None:
+def check_flow(rep: Report, short: str, text: str, base_text: str | None, retry_none: list[str], retry_seen: set,
+               scripts: dict | None = None) -> None:
     flow = json.loads(text)
     actions = flows.definition(flow).get("actions") or {}
     every = list(flows.walk(actions))
@@ -368,6 +369,56 @@ def check_flow(rep: Report, short: str, text: str, base_text: str | None, retry_
     if root_note:
         rep.warn(f"C13 {short} :: {root_note}")
 
+    run_script(rep, short, every, by_name, scripts)
+
+
+# C15 the actions of Excel Online (Business) that run an Office Script (entwurf/OFFICE_SCRIPTS.md OS-7)
+RUN_SCRIPT = {"RunScriptProd": "Run script", "RunScriptProdV2": "Run script from SharePoint library"}
+PLACES = {"RunScriptProd": ("source", "drive", "file", "scriptId"),
+          "RunScriptProdV2": ("source", "drive", "file", "scriptSource", "scriptDrive", "scriptId")}
+
+
+def run_script(rep: Report, short: str, every: list, by_name: dict, scripts: dict | None) -> None:
+    """Where the action takes the script and the workbook from, whether its parameters fit a script of
+    components/office-scripts/, and whether it runs once per item of a loop."""
+    for name, a, _, loops, _ in every:
+        inputs = a.get("inputs") if isinstance(a.get("inputs"), dict) else {}
+        host = inputs.get("host") or {}
+        op = host.get("operationId")
+        if str(host.get("apiId", "")).split("/")[-1] != "shared_excelonlinebusiness" or op not in RUN_SCRIPT:
+            continue
+        p = inputs.get("parameters") or {}
+        label = f"C15 {short} :: {name} ({RUN_SCRIPT[op]})"
+        if op == "RunScriptProd":
+            rep.warn(f"{label} takes the script from the OneDrive of the connection's account; its scriptId breaks in another "
+                     "environment or account. Use Run script from SharePoint library with the script in a library whose "
+                     "site, library and script ID are environment variables (skill ppp-office-scripts).")
+        fixed = [k for k in PLACES[op] if isinstance(p.get(k), str) and p[k] and not p[k].lstrip().startswith("@")
+                 and "@{" not in p[k]]
+        if fixed:
+            rep.warn(f"{label}: fixed {', '.join(fixed)}; environment variables (Text) for them keep a move of site, library "
+                     "or account free of changes to the flow (skill ppp-office-scripts, references/flow.md)")
+        foreach = [loop for loop in loops if (by_name.get(loop, ({},))[0] or {}).get("type") == "Foreach"]
+        if foreach:
+            rep.warn(f"{label} runs once per item of {foreach[-1]}: Run script allows 3 calls per 10 s and 1,600 per day "
+                     "and user. Pass the whole array to one call (Switch to input entire array); split only by size.")
+        # an object parameter may stand as ScriptParameters/<name>/<property>: the parameter is the first part
+        given = {k.split("/")[1] for k in p if k.startswith("ScriptParameters/")}
+        if "ScriptParameters" in p and not given:
+            rep.info(f"{label}: the parameters go as one object (ScriptParameters); their names are not checked")
+        elif scripts is None:
+            rep.info(f"{label}: no components/office-scripts/ to compare its parameters with")
+        else:
+            fits = osts.matching(scripts, given)
+            if fits:
+                rep.ok(f"{label}: parameters fit {', '.join(fits)}")
+            else:
+                rep.error(f"{label}: the parameters {', '.join(sorted(given)) or '(none)'} fit no script in "
+                          "components/office-scripts/ (" + "; ".join(f"{n}: {', '.join(x for x, _ in ps) or 'none'}"
+                                                             for n, ps in list(scripts.items())[:4])
+                          + "). After main's parameters changed, remove the action and add it again: it keeps the "
+                          "signature it was created with.")
+
 
 def verify(root: Path, folder: Path, base: str, *, allowed: list[str] | None = None, retry_none: list[str] | None = None,
            check_all: bool = False, with_apps: bool = False, version_required: bool = True) -> Report:
@@ -455,6 +506,7 @@ def verify(root: Path, folder: Path, base: str, *, allowed: list[str] | None = N
     flow_files = [f for f in current if f.startswith("Workflows/") and f.endswith(".json")]
     targets = flow_files if check_all else [f for f in flow_files if f in changed or f in extra]
     retry_seen: set = set()
+    scripts = osts.scripts(root) if (root / osts.FOLDER).is_dir() else None
     for f in targets:
         short = f.split("/")[-1]
         try:
@@ -463,7 +515,7 @@ def verify(root: Path, folder: Path, base: str, *, allowed: list[str] | None = N
         except ValueError:
             continue  # reported by C2
         base_text = base_data[f].decode("utf-8-sig") if f in base_data else None
-        check_flow(rep, short, text, base_text, retry_none, retry_seen)
+        check_flow(rep, short, text, base_text, retry_none, retry_seen, scripts)
     for rn in retry_none:
         if rn not in retry_seen:
             rep.warn(f"C7 RetryNone action not found in the checked flows: {rn}")

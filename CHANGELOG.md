@@ -2,6 +2,17 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.1 (2026-11-26)
+- bi-design unter Windows: BrandDesign in iCloud für Windows (%USERPROFILE%\iCloudDrive\Arbeit\BrandDesign) ist der Standardordner wie unter macOS; die acht Brand-Icons mit Leerzeichen vor .png (heart-wave, ship, taxi, tent, caravan, helicopter, rickshaw, shredder) werden auch mit dem Unterstrich gefunden, den iCloud für Windows daraus macht, und heißen im Icon-Paket ohne beides
+
+## 0.28.0 (2026-11-25)
+- Modul office-scripts (OFFICE_SCRIPTS OS-1 bis OS-10, PROJEKTSTRUKTUR S-17, PLUGIN PL-30): components/office-scripts/ mit Inventar, ppp check gleicht Scripts und Inventarzeilen ab, Lesson-Bereich office-scripts (OS)
+- ppp osts check: Typcheck gegen die mitgelieferten ExcelScript-Typen von Microsoft mit dem Node und TypeScript von VS Code, Regeln von Office Scripts (any, eval, Rückrufe, reservierte Namen, TypeScript 4.0.3 …) und eines Flows (fetch, Auswahl, aktive Zelle), Signatur für Power Automate; Null-Prüfung, ES2019+ und Vergleiche auf Unionen als Warnung
+- ppp osts run: lokaler Lauf von main wie der Connector (Parameter, Datei als base64, Ergebnis als body mit result und logs, Grenze 5 MB) gegen eine nachgebildete Arbeitsmappe aus .xlsx oder JSON (Werte, Formeln als Text, Tabellen, benannte Elemente; Texte wie Excel sie liest; Unbekanntes bricht mit Namen ab), --save schreibt sie zurück
+- ppp osts new (Muster adapter, table-read, table-write, compute mit Inventarzeile), ppp osts pack und unpack (.osts 0.3.0; Hochladen am Tenant offen)
+- ppp verify C15 für Run script und Run script from SharePoint library; wdl_sim Lauf.office_skripte(); Baustein office_scripts für Projekttests; ppp setup --check nennt das TypeScript von VS Code
+- Skill ppp-office-scripts (19 Skills) mit Plattform-Fakten, Karte für die Script-Bibliothek, Flow-Muster mit Umgebungsvariablen und der Regel: erst die Datei untersuchen; Verweise in ppp-package, ppp-intake, ppp-power-automate und ppp-golive; Kernregeln nennen die Modul-Skills als Regel ppp- und Ordnername
+
 ## 0.27.16 (2026-11-19)
 - ppp import --create: customizations.xml ohne Unterschied der Zeilenenden geprüft (pac auf macOS schreibt LF); Tests mit /private/var auf macOS
 

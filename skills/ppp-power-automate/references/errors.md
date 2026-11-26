@@ -47,3 +47,4 @@
 | C12 | nesting depth at most 8 | error |
 | C13 | every referenced action on a runAfter or scope path | error |
 | C14 | no app in the package (only with `--with-apps`) | error |
+| C15 | Run script actions: parameters that fit no script in `components/office-scripts/` (error); "Run script" from OneDrive, fixed site, library, workbook or script, a call per item of Apply to each (warning) — skill ppp-office-scripts | error / warning |

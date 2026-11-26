@@ -8,7 +8,7 @@
     {
       "name": "ppp",
       "source": "./",
-      "description": "ppp: builds Power Platform solutions (Power Automate, Power Apps, SharePoint, Power BI, Copilot Studio) offline from solution exports; the user carries out tenant steps guided by cards."
+      "description": "ppp: builds Power Platform solutions (Power Automate, Power Apps, SharePoint, Power BI, Copilot Studio, Office Scripts) offline from solution exports; the user carries out tenant steps guided by cards."
     },
     {
       "name": "bi-deneb",
