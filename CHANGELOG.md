@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.2 (2026-11-26)
+- Projekte und Schnellordner dürfen in OneDrive liegen (Nutzer, 26.11.): ppp check warnt nicht mehr bei einem Sync-Ordner, ppp settings --quick-home und der geöffnete Ordner im Modus quick nehmen OneDrive an; die Aufnahme arbeitet im geöffneten Ordner, der Sicherungsordner ist ein zweiter Ordner
+- Power BI: die Warnung P2 (PBIP in OneDrive, von Microsoft nicht unterstützt) bleibt, verlangt aber keinen Umzug mehr; der Nutzer entscheidet
+- Modus quick: der Stamm von OneDrive („OneDrive - <Firma>“) und die dorthin umgeleiteten Ordner wie Dokumente oder Desktop gelten als breite Ordner wie `~/Documents`
+
 ## 0.28.1 (2026-11-26)
 - bi-design unter Windows: BrandDesign in iCloud für Windows (%USERPROFILE%\iCloudDrive\Arbeit\BrandDesign) ist der Standardordner wie unter macOS; die acht Brand-Icons mit Leerzeichen vor .png (heart-wave, ship, taxi, tent, caravan, helicopter, rickshaw, shredder) werden auch mit dem Unterstrich gefunden, den iCloud für Windows daraus macht, und heißen im Icon-Paket ohne beides
 

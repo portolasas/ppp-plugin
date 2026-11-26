@@ -598,7 +598,7 @@ def load(target: Path) -> tuple[dict, list]:
         hint += (f" The .pbip names a missing folder ({'; '.join(missing[:3])}): move the .pbip with its "
                  ".Report and .SemanticModel folders together." if missing else "")
         raise ToolError(f"No PBIP at {target}.{hint} Open the file in Power BI Desktop and save it with File › Save as › "
-                        "Power BI project (.pbip), on a short path outside OneDrive and SharePoint.")
+                        "Power BI project (.pbip), on a short path (Microsoft does not support a PBIP in OneDrive: P2).")
     models = {d: read_model(d) for d in dirs if d.suffix == ".SemanticModel"}
     reports = [read_report(d) for d in dirs if d.suffix == ".Report"]
     for r in reports:
@@ -778,7 +778,7 @@ def _onedrive(models: dict, reports: list, rep: Report) -> None:
     for d in [*models, *(r.path for r in reports)]:
         if any(p.casefold().startswith("onedrive") for p in d.parts) or any(root in d.parents for root in roots):
             rep.warn(f"P2 {d.name} lies in a OneDrive folder; Microsoft does not support saving a PBIP to OneDrive or "
-                     "SharePoint: keep the project in a local folder")
+                     "SharePoint: tell the user once; the project stays where the user keeps it")
             return
 
 

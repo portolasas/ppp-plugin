@@ -19,7 +19,7 @@ components/power-bi/
 - PBIP and PBIR are GA; PBIR is the default report format since September 2026. Desktop converts a PBIR-Legacy report (`report.json` instead of `definition/`) to PBIR at the next save. [D][V]
 - An older project may keep the model as `model.bim` (TMSL). `ppp pbi` reads it; edit TMDL. [D][V]
 - Files edited by Desktop only: `definition.pbir`, legacy `report.json`, `mobileState.json`, `semanticModelDiagramLayout.json`, `diagramLayout.json`, auto date tables (`LocalDateTable_*`). [D]
-- Each file path stays under 260 characters under Windows, and the project folder lies outside OneDrive and SharePoint. [D]
+- Each file path stays under 260 characters under Windows. [D] Microsoft does not support a PBIP in OneDrive or SharePoint [D]; `ppp pbi check` warns (P2): tell the user once, the project stays in the folder the user chose.
 - The `.pbip` and its `.Report` and `.SemanticModel` folders move together; the `.pbip` names the report folder by a relative path, the report names the model in `definition.pbir`. [D]
 - `ppp pbi check` gives one R7 finding per missing table, column or measure with the number of references; a whole missing table usually means visuals or filters left over from an earlier model. Ask the user whether they show errors in Desktop before changing them. [B 06.11., Seqonis]
 

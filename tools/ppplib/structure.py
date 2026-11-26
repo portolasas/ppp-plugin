@@ -181,17 +181,17 @@ def _material(path: Path) -> str | None:
 
 
 def folder_problem(folder: Path) -> str | None:
-    """Why a folder cannot be a quick folder (SM-12), or None: it is empty or holds only material, lies in no sync folder,
-    is in no git repository and is not a broad folder such as the home folder or Documents."""
+    """Why a folder cannot be a quick folder (SM-12), or None: it is empty or holds only material, is in no git
+    repository and is not a broad folder such as the home folder or Documents. OneDrive is fine (user, 2026-11-26)."""
     folder = folder.expanduser().resolve()
     home = Path.home().resolve()
     if folder == home or folder in home.parents or folder.parent == folder:
         return f"{folder} is the home folder or above it"
-    if folder.parent == home and folder.name.casefold() in BROAD:
+    name, parent = folder.name.casefold(), folder.parent
+    in_onedrive_root = parent.parent == home and parent.name.casefold().startswith("onedrive")
+    if (parent == home and (name in BROAD or name.startswith("onedrive"))) or (in_onedrive_root and name in BROAD):
+        # also "OneDrive - <company>" and Documents or Desktop redirected into it
         return f"{folder} is a broad folder that holds other work"
-    service = storage.sync_of(folder)
-    if service:
-        return f"{folder} lies in the {service} folder; the sync can break the git history"
     existing = next((p for p in (folder, *folder.parents) if p.is_dir()), None)
     top = gitutil.git(existing, "rev-parse", "--show-toplevel", check=False).decode("utf-8", "replace").strip() if existing else ""
     if top:

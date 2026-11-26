@@ -30,14 +30,12 @@ KEEP = 10
 REMIND_DAYS = 7
 STAMP = "%Y%m%d-%H%M%S"
 BUNDLE = re.compile(r"^(?P<prefix>[A-Za-z][A-Za-z0-9]*)_(?P<stamp>\d{8}-\d{6})_(?P<commit>[0-9a-f]{7,40})\.bundle$")
-# folder names of sync services; a git history inside one can break, and in a local project it is the only one
-SYNC = (("onedrive", "OneDrive"), ("mobile documents", "iCloud Drive"), ("iclouddrive", "iCloud Drive"),
-        ("dropbox", "Dropbox"), ("googledrive", "Google Drive"), ("google drive", "Google Drive"))
 BITBUCKET_LATER = ("Bitbucket is prepared, not connected yet (ABLAGE AB-6): start with --storage local and note "
                    "Bitbucket as the target in STATE.md; once it is connected, ppp storage bitbucket --remote <url> "
                    "switches and the first push takes the whole history.")
-NO_FOLDER = ("No backup folder set. Ask the user on a card for a folder outside this computer's disk (OneDrive, a "
-             "network drive) and save it with ppp settings --backup <folder>.")
+NO_FOLDER = ("No backup folder set. Ask the user on a card for a second folder for the backups, beside the project and "
+             "outside this computer's disk (e.g. ppp-backup in OneDrive or on a network drive), and save it with "
+             "ppp settings --backup <folder>.")
 # exchange/ stays out of git (PROJEKTSTRUKTUR S-3) unless the project says "exchange": "git": then the ZIPs travel
 # between the computer that builds and the one that reaches the tenant (user, 2026-11-14; three projects had put them
 # into git by hand). Its work folders (walks, tenant) stay local either way.
@@ -124,30 +122,6 @@ def kind_of(url: str) -> str | None:
         return "github"
     if "bitbucket" in low:
         return "bitbucket"
-    return None
-
-
-def sync_service(root: Path) -> str | None:
-    """The sync service whose folder holds the project, unless its git folder is kept out of the sync (.git.nosync)."""
-    git_dir = root / ".git"
-    if git_dir.is_symlink() and git_dir.resolve().name.endswith(".nosync"):
-        return None
-    return sync_of(root)
-
-
-def sync_of(folder: Path) -> str | None:
-    """The sync service whose folder holds this path, which need not exist yet (ppp settings --quick-home, SM-3)."""
-    path = folder.expanduser().resolve()
-    for key in ("OneDrive", "OneDriveCommercial", "OneDriveConsumer"):
-        if os.environ.get(key):
-            base = Path(os.environ[key]).resolve()
-            if base == path or base in path.parents:
-                return "OneDrive"
-    for part in path.parts:
-        low = part.casefold()
-        for start, name in SYNC:
-            if low.startswith(start):
-                return name
     return None
 
 
@@ -320,7 +294,8 @@ def restore(source: Path, target: Path) -> list[str]:
 
 # ------------------------------------------------------------------ check and switch
 def check(root: Path, config: dict, rep: Report, now: datetime | None = None) -> None:
-    """Storage, remote and, for a local project, sync folder and backup reminder; part of ppp check."""
+    """Storage, remote and, for a local project, the backup reminder; part of ppp check. A project in OneDrive or
+    another sync folder is fine (user, 2026-11-26: at work everyone works in OneDrive, without problems)."""
     kind = config.get("storage")
     if kind not in STORAGES:
         return  # reported by the validation of project.json
@@ -339,10 +314,6 @@ def check(root: Path, config: dict, rep: Report, now: datetime | None = None) ->
     if url:
         rep.error(f"S storage local, but remote origin {url}: a push would put the project data on a server; "
                   "after a card remove it with ppp storage local, or switch with ppp storage github --remote <url>")
-    service = sync_service(root)
-    if service:
-        rep.warn(f"S storage local in a {service} folder: the sync can break the git history, which is the only one "
-                 "of a local project; keep the project outside the sync folder and the backup folder inside it")
     _reminder(root, config, rep, now or datetime.now())
 
 

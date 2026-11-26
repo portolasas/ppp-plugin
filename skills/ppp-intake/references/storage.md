@@ -10,7 +10,7 @@
 
 ## At intake
 - **GitHub:** a new private repository with `gh repo create <name> --private --source . --remote origin` after a card, or an existing one with `ppp storage github --remote <url>`. Commit "Intake" and push.
-- **Local folder:** no server, no project data on GitHub. The project folder lies outside OneDrive, iCloud Drive, Dropbox and Google Drive (a sync service can break its git history, the only one; `ppp check` warns). Commit "Intake". When `ppp settings` shows no `backupFolder`, ask on one card for a folder outside this computer's disk, such as OneDrive or a network drive, and save it with `ppp settings --backup <folder>`.
+- **Local folder:** no server, no project data on GitHub. The project folder is the folder the user opened, in OneDrive as anywhere else. Commit "Intake". When `ppp settings` shows no `backupFolder`, ask on one card for a second folder for the backups, such as `ppp-backup` in OneDrive or on a network drive, and save it with `ppp settings --backup <folder>`.
 - **Bitbucket:** in preparation. Start as local folder and note in `STATE.md` under "Open questions and assumptions to confirm": "Storage: Bitbucket once it is connected".
 
 ## Working in a local folder

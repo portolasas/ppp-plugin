@@ -345,13 +345,8 @@ def write_settings(language: str | None, guidance: str | None, sessions: str | N
             if not current.get("person"):
                 raise ToolError("--team needs --person <name>: your name in the team folder.")
             current["teamHome"] = str(teamfolder.prepare(team))
-    if quick_home:  # never in a sync folder: it would hold the only git history of each quick folder (SM-3)
-        from . import storage
+    if quick_home:  # also in OneDrive (user, 2026-11-26; SM-3)
         folder = Path(quick_home).expanduser().resolve()
-        service = storage.sync_of(folder)
-        if service:
-            raise ToolError(f"{folder} lies in the {service} folder; the sync can break the git history of the quick folders. "
-                            "Choose a folder on this computer's disk outside the sync, e.g. ~/ppp/schnell.")
         folder.mkdir(parents=True, exist_ok=True)
         current["quickHome"] = str(folder)
     missing = [k for k in ("language", "guidance") if k not in current]

@@ -1436,8 +1436,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--team", default="", help="team folder: a synced folder the team shares, e.g. a SharePoint library; an "
                                               "empty one gets the layout (projects/, knowledge/, material/). Needs --person")
     c.add_argument("--person", default="", help="your name in the team folder: it names your file and your backups there")
-    c.add_argument("--quick-home", default="", help="folder for the quick folders of mode quick, never in OneDrive or another "
-                                                    "sync folder (default ~/ppp/schnell); created when missing")
+    c.add_argument("--quick-home", default="", help="folder for the quick folders of mode quick, OneDrive included "
+                                                    "(default ~/ppp/schnell); created when missing")
     c.add_argument("--publisher-name", default=None, help="unique name of the Publisher: letters, digits and underscores, no digit "
                                                           "first, at most 256 characters")
     c.add_argument("--publisher-display", default=None, help="display name of the Publisher (default: the unique name)")

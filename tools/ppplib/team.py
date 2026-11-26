@@ -179,7 +179,7 @@ def check_lines(root: Path) -> list[tuple[str, str]]:
                              "ppp settings --team <folder> --person <name>")]
         return []
     if inside(root):
-        return [("ERROR", f"S team: the project lies inside the team folder {home}; its sync can break the git history. "
+        return [("ERROR", f"S team: the project lies inside the team folder {home}, which several people sync and write to. "
                           "Work in a folder outside it: ppp restore <project folder in the team folder> <new folder>")]
     folder = project_folder(config)
     if folder is None:
