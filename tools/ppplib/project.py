@@ -47,12 +47,33 @@ def check_publisher_display(text: object) -> str:
     return text.strip()
 
 
+RETIRED = "project.json.verschoben"     # the old folder after ppp move (storage.move)
+MOVED_NOTE = "VERSCHOBEN.md"
+
+
+def moved_to(folder: Path) -> str | None:
+    """The folder a project was moved to, when folder is the old copy ppp move left behind."""
+    if not (folder / RETIRED).is_file():
+        return None
+    try:
+        lines = (folder / MOVED_NOTE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return "another folder"
+    return next((lines[i + 1].strip() for i, line in enumerate(lines[:-1]) if line.rstrip().endswith(" in")), "another folder")
+
+
 def find_root(start: Path | None = None) -> Path:
-    """The nearest folder upwards with project.json; otherwise the start folder if it has solution/."""
+    """The nearest folder upwards with project.json; otherwise the start folder if it has solution/. The old copy that
+    ppp move left behind is refused with the new folder: whoever restored project.json there would have two living
+    copies (final review 26.11.)."""
     start = (start or Path.cwd()).resolve()
     for folder in (start, *start.parents):
         if (folder / "project.json").is_file():
             return folder
+        target = moved_to(folder)
+        if target:
+            raise ToolError(f"{folder} is an old copy: the project was moved to {target} ({MOVED_NOTE}). Open that folder in "
+                            "VS Code (File > Open Folder) and start a new chat there; change nothing here.")
     if (start / "solution").is_dir():
         return start
     raise ToolError(f"Not a ppp project (no project.json in {start} or above). Use --project <folder>.")
@@ -104,3 +125,14 @@ def solution_dir(root: Path, name: str | None = None) -> Path:
     if not folders:
         raise ToolError(f"No solution in {base}. Run ppp unpack <export.zip> first.")
     raise ToolError("Several solutions in solution/: " + ", ".join(p.name for p in folders) + ". Use --solution <name>.")
+
+
+def holds_project(folder: Path) -> bool:
+    """folder/project.json is a project of ppp (structureVersion an int, prefix a text), not any project.json: a Node app
+    has one too (review 26.11.)."""
+    try:
+        config = json.loads((folder / "project.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    version = config.get("structureVersion") if isinstance(config, dict) else None
+    return isinstance(version, int) and not isinstance(version, bool) and isinstance(config.get("prefix"), str)

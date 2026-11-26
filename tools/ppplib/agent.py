@@ -330,11 +330,17 @@ def write_settings(language: str | None, guidance: str | None, sessions: str | N
         if not folder.is_dir():
             raise ToolError(f"Folder not found: {folder}")
         current["sessionsRepo"] = str(folder)
-    if backup:
+    if backup == "default":  # back to ppp-sicherungen beside the projects (ABLAGE AB-5, 26.11.)
+        current.pop("backupFolder", None)
+    elif backup:
         folder = Path(backup).expanduser().resolve()
         if not folder.is_dir():
             raise ToolError(f"Folder not found: {folder}")
-        current["backupFolder"] = str(folder)  # local projects, ABLAGE AB-5
+        from .project import holds_project
+        if any(holds_project(p) for p in (folder, *folder.parents)):
+            raise ToolError(f"{folder} is a project folder or lies in one; backups lie beside the projects "
+                            "(ppp-sicherungen), or in a folder of their own.")
+        current["backupFolder"] = str(folder)  # overrides ppp-sicherungen beside the projects, ABLAGE AB-5
     if publisher:  # uniqueName, displayName, prefix, optionValuePrefix; None for a value not given
         current["publisher"] = merge_publisher(current, publisher)
     if team or person:  # the team folder and the name of this person in it (HOME HO-8); one needs the other

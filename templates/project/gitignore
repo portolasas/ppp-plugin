@@ -5,3 +5,8 @@ exchange/
 **/.pbi/localSettings.json
 __pycache__/
 .DS_Store
+# lock and system files of Office and Windows beside the user's material
+~$*
+.~lock.*#
+desktop.ini
+Thumbs.db

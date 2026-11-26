@@ -1,11 +1,12 @@
 """Where a project lives and how a local one is backed up (entwurf/ABLAGE.md).
 
 `storage` in project.json (structure version 2): github or bitbucket is git with the remote origin, pushed after each
-step; local is git without a remote: commits only, backed up on request with ppp backup (AB-2, AB-3). Bitbucket is
+step; local is git without a remote: commits only, backed up with ppp backup at each stopping point (AB-2, AB-3). Bitbucket is
 prepared: a new project starts local and switches with ppp storage bitbucket --remote <url> (AB-6).
 
-A backup is a git bundle with the whole history, <prefix>_<YYYYMMDD-hhmmss>_<commit>.bundle in <backupFolder>/<prefix>/
-(backupFolder in ~/.ppp/settings.json, AB-5). It is checked with git bundle verify before it gets its name; the newest
+A backup is a git bundle with the whole history, <prefix>_<YYYYMMDD-hhmmss>_<commit>.bundle in
+<folder of the projects>/ppp-sicherungen/<prefix>/, beside the project folder; ppp creates it (user, 2026-11-26, AB-5).
+backupFolder in ~/.ppp/settings.json still overrides it, unless it points into a project. It is checked with git bundle verify before it gets its name; the newest
 10 stay (AB-4). ppp check reminds when the last backup is older than 7 days and commits came after it. ppp restore clones
 a bundle into a new folder and never overwrites (AB-8). Git prints localized messages, so only exit codes are read.
 """
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import gitutil
-from .project import ToolError, load_config
+from .project import MOVED_NOTE, RETIRED, ToolError, holds_project, load_config
 from .report import Report
 
 STORAGES = ("github", "bitbucket", "local")
@@ -33,9 +34,33 @@ BUNDLE = re.compile(r"^(?P<prefix>[A-Za-z][A-Za-z0-9]*)_(?P<stamp>\d{8}-\d{6})_(
 BITBUCKET_LATER = ("Bitbucket is prepared, not connected yet (ABLAGE AB-6): start with --storage local and note "
                    "Bitbucket as the target in STATE.md; once it is connected, ppp storage bitbucket --remote <url> "
                    "switches and the first push takes the whole history.")
-NO_FOLDER = ("No backup folder set. Ask the user on a card for a second folder for the backups, beside the project and "
-             "outside this computer's disk (e.g. ppp-backup in OneDrive or on a network drive), and save it with "
-             "ppp settings --backup <folder>.")
+# the backups of all projects in one folder lie beside them (user, 2026-11-26): <projects>/ppp-sicherungen/<prefix>/
+SIBLING = "ppp-sicherungen"
+# lock and system files that Office, LibreOffice and Windows put beside the user's files, untracked: they come and go
+# while a file is open, and a backup holds commits only (review 26.11.: Word open on the original stopped ppp backup)
+SCRATCH_IGNORES = ("~$*", ".~lock.*#", "desktop.ini", "Thumbs.db")
+SCRATCH = re.compile(r"(?:^|/)(?:~\$[^/]*|\.~lock\.[^/]*#|desktop\.ini|thumbs\.db)$", re.I)
+
+
+def uncommitted(root: Path) -> list[str]:
+    """The lines of git status, untracked files included, without SCRATCH files."""
+    lines = [line for line in _out(root, "status", "--porcelain", "--untracked-files=all").splitlines() if line.strip()]
+    return [line for line in lines if not (line.startswith("?? ") and SCRATCH.search(line[3:].strip().strip('"')))]
+
+
+def merge_scratch_ignores(root: Path) -> list[str]:
+    """Add the SCRATCH lines of the template to the .gitignore of a project made before them; the line ending of the file
+    stays. The lines added."""
+    path = root / ".gitignore"
+    raw = path.read_bytes() if path.is_file() else b""
+    eol = "\r\n" if b"\r\n" in raw else "\n"
+    text = raw.decode("utf-8", "replace")
+    missing = [line for line in SCRATCH_IGNORES if line not in text.splitlines()]
+    if missing:
+        path.write_bytes((((text.rstrip("\r\n") + eol) if text.strip() else "") + eol.join(missing) + eol).encode("utf-8"))
+    return missing
+NO_FOLDER = "No backup folder: the project folder is unknown here. Run the command in the project folder."
+
 # exchange/ stays out of git (PROJEKTSTRUKTUR S-3) unless the project says "exchange": "git": then the ZIPs travel
 # between the computer that builds and the one that reaches the tenant (user, 2026-11-14; three projects had put them
 # into git by hand). Its work folders (walks, tenant) stay local either way.
@@ -125,20 +150,47 @@ def kind_of(url: str) -> str | None:
     return None
 
 
-def backup_folder(config: dict) -> Path | None:
-    """<backupFolder>/<prefix>; for a local project shared with the team the folder of this person in the team folder
-    (HOME HO-11), so the retention below never touches a colleague's backups."""
+def setting_in_project(root: Path | None) -> Path | None:
+    """backupFolder of the settings when it points into a project: the project folder itself, a folder inside it, or a
+    folder that holds a project.json. Such a setting does not count (the pilot's opened project folder had become the
+    backup folder of the whole computer, 24.11.)."""
+    from . import agent
+    base = (agent.read_settings() or {}).get("backupFolder")
+    if not base:
+        return None
+    folder = Path(base).expanduser().resolve()
+    if any(holds_project(p) for p in (folder, *folder.parents)):
+        return folder   # a project folder or a folder inside one, of this project or another
+    if root is not None:
+        project = root.resolve()
+        if folder == project or project in folder.parents:
+            return folder
+    return None
+
+
+def backup_folder(config: dict, root: Path | None = None) -> Path | None:
+    """<folder of the projects>/ppp-sicherungen/<prefix>, beside the project (AB-5, 26.11.); backupFolder of the
+    settings instead, when it is set and points into no project; for a local project shared with the team the folder of
+    this person in the team folder (HOME HO-11), so the retention below never touches a colleague's backups. None only
+    without the project folder and without a setting."""
     from . import agent, team
     shared = team.backup_folder(config)
     if shared is not None:
         return shared
-    base = (agent.read_settings() or {}).get("backupFolder")
-    if not base:
-        return None
     prefix = config.get("prefix")
     if not prefix:
         raise ToolError("project.json has no prefix")
-    return Path(base).expanduser() / prefix
+    base = (agent.read_settings() or {}).get("backupFolder")
+    if base and setting_in_project(root) is None:
+        return Path(base).expanduser() / prefix
+    if root is None:
+        return None
+    return root.resolve().parent / SIBLING / prefix
+
+
+def is_beside(folder: Path, root: Path) -> bool:
+    """True for the backup folder ppp creates itself beside the project."""
+    return folder.resolve().parent == root.resolve().parent / SIBLING
 
 
 def backups(folder: Path, prefix: str | None) -> list[Backup]:
@@ -195,13 +247,15 @@ def backup(root: Path, keep: int = KEEP) -> list[str]:
     head = _head(root)
     if not head:
         raise ToolError("Nothing committed yet. A backup holds commits only: commit first.")
-    dirty = [line for line in _out(root, "status", "--porcelain", "--untracked-files=all").splitlines() if line.strip()]
+    dirty = uncommitted(root)
     if dirty:
         raise ToolError(f"{len(dirty)} uncommitted changes, e.g. {dirty[0].strip()}. A backup holds commits only: "
-                        "commit them first.")
-    folder = backup_folder(config)
+                        "commit them first; the user's own files stay outside git with ppp keep <path> after a card.")
+    folder = backup_folder(config, root)
     if folder is None:
         raise ToolError(NO_FOLDER)
+    if is_beside(folder, root):
+        folder.parent.mkdir(parents=True, exist_ok=True)
     if not folder.parent.is_dir():
         raise ToolError(f"Backup folder not reachable: {folder.parent} (is the drive connected?)")
     if root.resolve() in (folder.resolve(), *folder.resolve().parents):
@@ -239,7 +293,7 @@ def backup(root: Path, keep: int = KEEP) -> list[str]:
 
 def listing(root: Path) -> list[str]:
     config = load_config(root)
-    folder = backup_folder(config)
+    folder = backup_folder(config, root)
     if folder is None:
         raise ToolError(NO_FOLDER)
     items = backups(folder, config["prefix"])
@@ -292,6 +346,194 @@ def restore(source: Path, target: Path) -> list[str]:
     return out
 
 
+# ------------------------------------------------------------------ material and moving a project
+# The user's own files in the folder that becomes the project stay where they are, outside git (user, 2026-11-26, L-16):
+# the folder is the user's, ppp only adds its structure. ppp init and ppp move write them into .gitignore.
+MATERIAL_HEAD = "# Material that lay in this folder before ppp: it stays where it is, outside git"
+
+
+def _ignore_pattern(name: str, is_dir: bool) -> str:
+    """A .gitignore line for exactly this top-level entry."""
+    escaped = "".join("\\" + c if c in "*?[\\" else c for c in name)
+    if escaped[:1] in "#!":
+        escaped = "\\" + escaped
+    if escaped.endswith(" "):
+        escaped = escaped[:-1] + "\\ "
+    return "/" + escaped + ("/" if is_dir else "")
+
+
+def keep_material(root: Path, entries: list[Path]) -> list[str]:
+    """Add the user's material in the project folder to .gitignore; the names of the entries added. Lock files of
+    Office are no material: SCRATCH_IGNORES keeps them out (review 26.11.)."""
+    entries = [p for p in entries if not SCRATCH.search(p.relative_to(root).as_posix())]
+    if not entries:
+        return []
+    path = root / ".gitignore"
+    raw = path.read_bytes() if path.is_file() else b""
+    eol = "\r\n" if b"\r\n" in raw else "\n"     # the template has CRLF on Windows: keep the file's line ending
+    text = raw.decode("utf-8")
+    lines = text.splitlines()
+    new = [(p.relative_to(root).as_posix(), _ignore_pattern(p.relative_to(root).as_posix(), p.is_dir())) for p in entries]
+    new = [(name, line) for name, line in new if line not in lines]
+    if not new:
+        return []
+    if MATERIAL_HEAD in lines:     # into the last material block, so it stays one block (kept_material reads blocks)
+        end = len(lines) - lines[::-1].index(MATERIAL_HEAD)
+        while end < len(lines) and lines[end].startswith("/"):
+            end += 1
+        lines[end:end] = [line for _, line in new]
+        text = eol.join(lines) + eol
+    else:
+        block = [MATERIAL_HEAD] + [line for _, line in new]
+        text = (text.rstrip("\r\n") + eol + eol if text.strip() else "") + eol.join(block) + eol
+    path.write_bytes(text.encode("utf-8"))
+    return [name for name, _ in new]
+
+
+def kept_material(root: Path) -> list[str]:
+    """The entries of every material block in .gitignore (init and ppp move each may add one), as paths relative to the
+    project: what ppp check names as kept in the folder."""
+    path = root / ".gitignore"
+    if not path.is_file():
+        return []
+    out, inside = [], False
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line == MATERIAL_HEAD:
+            inside = True
+            continue
+        if not (inside and line.startswith("/")):
+            inside = False
+            continue
+        name = line[1:].rstrip("/")
+        name = "".join(c for i, c in enumerate(name) if not (c == "\\" and i + 1 < len(name)))
+        if name not in out:
+            out.append(name)
+    return out
+
+
+
+
+def move(root: Path, target: Path, now: datetime | None = None) -> list[str]:
+    """Move a project with its whole history and its local files into another folder (ppp move): copy, check that the
+    copy has the same commit and nothing uncommitted, keep the material already in the target outside git, enter the
+    new folder in the register, then rename the old folder to <name>.verschoben-<date> so no one works on in it."""
+    from . import agent, registry, team
+    from .solution import remove_tree
+    root = root.resolve()
+    target = target.expanduser().resolve()
+    if target == root or root in target.parents or target in root.parents:
+        raise ToolError(f"{target} lies inside the project or holds it; name a folder beside it.")
+    if team.inside(target):
+        raise ToolError(f"{target} lies in the team folder, which several people sync: a project lives outside it (HOME HO-9).")
+    from .structure import broad_problem
+    broad = broad_problem(target)
+    if broad:   # the folder of all projects holds one folder per project (user, 26.11.)
+        raise ToolError(f"{broad}. Name the project's own folder: ppp move \"{target / root.name}\".")
+    if not gitutil.is_repo(root):
+        raise ToolError("Not a git repository: ppp move moves a project with its history.")
+    head = _head(root)
+    dirty = uncommitted(root)
+    if dirty:
+        raise ToolError(f"{len(dirty)} uncommitted changes, e.g. {dirty[0].strip()}. Commit them first, then move.")
+    if (target / "project.json").exists() or (target / ".git").exists():
+        raise ToolError(f"{target} is a project or a git repository already; name another folder.")
+    target.mkdir(parents=True, exist_ok=True)
+    entries = sorted(root.iterdir())
+    clash = [p.name for p in entries if (target / p.name).exists()]
+    if clash:
+        raise ToolError(f"{target} already holds {', '.join(clash)}; rename or move these first, then run ppp move again.")
+    prefix = load_config(root).get("prefix") or ""
+    out = []
+    old = target / prefix if prefix else None
+    bundles = backups(old, prefix) if old is not None and old.is_dir() else []
+    # the pilot's backups lie in the target, in <prefix>/: they move beside it after the copy, and are no material
+    material = sorted(p for p in target.iterdir() if not (bundles and p == old))   # hidden ones too, such as .vscode
+    copied = []
+    try:
+        for p in entries:
+            dest = target / p.name
+            if p.is_dir() and not p.is_symlink():
+                shutil.copytree(p, dest, symlinks=True)
+            else:
+                shutil.copy2(p, dest, follow_symlinks=False)
+            copied.append(dest)
+    except OSError as ex:
+        left = []
+        for dest in copied + ([target / p.name for p in entries if (target / p.name).exists() and target / p.name not in copied]):
+            try:
+                if dest.is_dir() and not dest.is_symlink():
+                    remove_tree(dest)   # git objects are read-only on Windows
+                else:
+                    dest.unlink(missing_ok=True)
+            except OSError:
+                pass
+            if dest.exists():
+                left.append(dest.name)
+        raise ToolError(f"Copying into {target} failed ({ex}); the project stays in {root}."
+                        + (f" Left over in the target, remove by hand: {', '.join(left)}." if left else " Nothing was left behind."))
+    if _head(target) != head:
+        raise ToolError(f"The copy in {target} does not show the commit {head[:12]}; the project stays in {root}. "
+                        "Compare both folders before deleting anything.")
+    # only now, with the copy in place: the setting that pointed into the target goes, its bundles move beside it
+    settings = agent.read_settings() or {}
+    base = settings.get("backupFolder")
+    setting = Path(base).expanduser().resolve() if base else None
+    if setting is not None and (setting == target or target in setting.parents):
+        settings.pop("backupFolder")    # directly: write_settings would demand language and guidance
+        agent.SETTINGS.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        out.append(f"backupFolder pointed into {target}; removed, backups go to {target.parent / SIBLING} from now on.")
+    if bundles:
+        beside = target.parent / SIBLING / prefix
+        beside.mkdir(parents=True, exist_ok=True)
+        for b in bundles:
+            if not (beside / b.path.name).exists():
+                shutil.move(str(b.path), str(beside / b.path.name))
+        if not any(old.iterdir()):
+            old.rmdir()
+        out.append(f"Earlier backups in {old} moved to {beside}.")
+    kept = keep_material(target, material)
+    scratch = merge_scratch_ignores(target)     # a project made before 0.28.3 lacks them (review 26.11.)
+    if kept or scratch:
+        try:
+            gitutil.git(target, "add", ".gitignore")
+            gitutil.git(target, "commit", "-q", "-m", "Material in the folder stays outside git")
+        except ToolError as ex:
+            out.append(f"WARNING: .gitignore in {target} is not committed ({ex}); commit it before the next step.")
+    rest = uncommitted(target)
+    out.insert(0, f"Moved {root.name} to {target}: {_commits(_out(target, 'rev-list', '--count', 'HEAD'))}, HEAD "
+                  f"{gitutil.describe(target, 'HEAD')}; exchange/ and the other local files came along.")
+    if kept:
+        out.append(f"Material already in {target.name} stays where it is, outside git (.gitignore): {', '.join(kept)}.")
+    if rest:
+        out.append(f"WARNING: {len(rest)} entries in the new folder are not committed, e.g. {rest[0].strip()}; look at them.")
+    registry.note(target)
+    try:
+        registry.forget(str(root))
+    except ToolError:
+        pass  # the old folder was not in the register
+    # the old folder is no project any more, even while it is open: no hook, no register, no ppp check takes it again
+    (root / "project.json").rename(root / RETIRED)
+    when = f"{(now or datetime.now()):%Y-%m-%d}"
+    note = (f"# Verschoben\n\nDieses Projekt liegt seit {when} in\n{target}\n\nBitte dort weiterarbeiten. Dieser Ordner ist "
+            "eine alte Kopie und kann gelöscht werden, sobald der neue Ordner funktioniert.\n"
+            if str((agent.read_settings() or {}).get("language", "")).lower().startswith("de") else
+            f"# Moved\n\nThis project lies in\n{target}\nsince {when}.\n\nPlease work on there. This folder is an old copy; "
+            "delete it once the new folder works.\n")
+    (root / MOVED_NOTE).write_bytes(note.encode("utf-8"))
+    retired = root.with_name(f"{root.name}.verschoben-{(now or datetime.now()):%Y%m%d}")
+    try:
+        root.rename(retired)
+        out.append(f"The old folder is now {retired}, no project any more; delete it once the new one works.")
+    except OSError:
+        out.append(f"The old folder {root} is no project any more ({RETIRED}, {MOVED_NOTE}); it could not be renamed "
+                   "while it is open. Delete or rename it once the new one works.")
+    old_backups = root.parent / SIBLING
+    if old_backups.is_dir() and old_backups != target.parent / SIBLING:
+        out.append(f"Earlier backups stay in {old_backups}; new ones go to {target.parent / SIBLING}.")
+    out.append("Next: open the new folder in VS Code (File > Open Folder), start a new chat there and run ppp check.")
+    return out
+
+
 # ------------------------------------------------------------------ check and switch
 def check(root: Path, config: dict, rep: Report, now: datetime | None = None) -> None:
     """Storage, remote and, for a local project, the backup reminder; part of ppp check. A project in OneDrive or
@@ -314,6 +556,10 @@ def check(root: Path, config: dict, rep: Report, now: datetime | None = None) ->
     if url:
         rep.error(f"S storage local, but remote origin {url}: a push would put the project data on a server; "
                   "after a card remove it with ppp storage local, or switch with ppp storage github --remote <url>")
+    wrong = setting_in_project(root)
+    if wrong is not None:
+        rep.warn(f"S backupFolder in the settings points into a project ({wrong}); it does not count, backups go to "
+                 f"{root.resolve().parent / SIBLING}. ppp settings --backup default removes the setting.")
     _reminder(root, config, rep, now or datetime.now())
 
 
@@ -321,31 +567,28 @@ def _reminder(root: Path, config: dict, rep: Report, now: datetime) -> None:
     if not _head(root) or config.get("mode") == "quick":
         return  # nothing committed, nothing to back up; a quick folder has no backup reminder (SCHNELLMODUS SM-14)
     due = timedelta(days=REMIND_DAYS)
-    folder = backup_folder(config)
-    if folder is not None and not folder.parent.is_dir():
+    folder = backup_folder(config, root)
+    if folder is not None and not folder.parent.is_dir() and not is_beside(folder, root):
         rep.info(f"S storage local: backup folder {folder.parent} not reachable; the last backup is unknown")
         return
     items = backups(folder, config["prefix"]) if folder is not None else []
     if not items:
         first = _first_commit(root)
         if now - first <= due:
-            rep.info("S storage local: no backup yet" + ("" if folder else "; no backup folder set (ppp settings --backup)"))
-        elif folder is None:
-            rep.warn(f"S storage local: no backup since the first commit on {first:%Y-%m-%d} and no backup folder. "
-                     + NO_FOLDER + " Then offer ppp backup on the same card.")
+            rep.info(f"S storage local: no backup yet; ppp backup writes into {folder}")
         else:
-            rep.warn(f"S storage local: no backup since the first commit on {first:%Y-%m-%d}; offer ppp backup on a "
-                     "card (backups only on request, ABLAGE AB-3)")
+            rep.warn(f"S storage local: no backup since the first commit on {first:%Y-%m-%d}; run ppp backup now "
+                     f"(into {folder}, no card needed, ABLAGE AB-3)")
         return
     newest = items[0]
     since = _since(root, newest.commit)
     if since is None:
         rep.warn(f"S storage local: the newest backup {newest.path.name} holds a commit unknown here; compare the "
-                 "backup folder with this project, then offer ppp backup on a card")
+                 "backup folder with this project on a card before the next ppp backup")
         return
     text = f"last backup {newest.time:%Y-%m-%d %H:%M}, {_commits(since)} since"
     if since and now - newest.time > due:
-        rep.warn(f"S storage local: {text}; offer ppp backup on a card (backups only on request, ABLAGE AB-3)")
+        rep.warn(f"S storage local: {text}; run ppp backup now (no card needed, ABLAGE AB-3)")
     else:
         rep.info(f"S storage local: {text}")
 
@@ -373,8 +616,8 @@ def switch(root: Path, kind: str | None, remote: str | None) -> list[str]:
             gitutil.git(root, "remote", "remove", "origin")
             out.append(f"Removed the remote origin {url}. What was pushed stays on the server: delete the repository "
                        "there if the project data must go.")
-        out.append("From now on: commit after each step, never pull or push; back up on request with ppp backup "
-                   "(once per computer: ppp settings --backup <folder>).")
+        out.append("From now on: commit after each step, never pull or push; ppp backup at each stopping point writes "
+                   f"into {backup_folder({**config, 'storage': 'local'}, root) or root.resolve().parent / SIBLING}.")
     else:
         if remote:
             found = kind_of(remote)

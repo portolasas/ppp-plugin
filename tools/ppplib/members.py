@@ -147,8 +147,8 @@ def run(root: Path, names: list[str]) -> int:
     names = list(dict.fromkeys(n.strip() for n in names if n.strip()))
     context = _context(root)
     env, main, transfer = context["env"], context["main"], context["transfer"]
-    if names and env["role"] == "production":
-        raise ToolError(f"{env['alias']} has the role production: ppp reads there only.")
+    if names:
+        tenant.refuse_read_only(env, "ppp members adds nothing there")
     _check_online(env, transfer)
     return _add(root, env, main, transfer, names) if names else _list(root, env, main, transfer)
 
@@ -156,7 +156,7 @@ def run(root: Path, names: list[str]) -> int:
 def _list(root: Path, env: dict, main: str, transfer: str) -> int:
     """The members with the kind and the name the main solution gives them; a member the main solution does not have
     stands as other with the kind the table gives it, if any, and its ID (the value of an environment variable is such a
-    member: Erprobung 13.11., B6). Reading only, so also in an environment of role production, and the folder of the main
+    member: Erprobung 13.11., B6). Reading only, so also where imports is never, and the folder of the main
     solution need not be committed: it only gives the names."""
     folder = root / "solution" / main
     held = _components(folder) if folder.is_dir() else {"flow": [], "variable": [], "reference": []}

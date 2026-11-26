@@ -63,8 +63,8 @@ def connect_lines(root: Path, env: dict) -> list[str]:
     if found["found"] is None:
         if _default(env):
             lines.append(f"MISSING Publisher {name} in {alias}: a card creates it in the portal ({CARD}).")
-        elif env.get("role") == "production":
-            lines.append(f"MISSING Publisher {name} in {alias}: role production, ppp import does not import there.")
+        elif tenant.imports_of(env) == "never":
+            lines.append(f"MISSING Publisher {name} in {alias}: imports never there, ppp only reads.")
         else:
             lines.append(f"MISSING Publisher {name} in {alias}: ppp import --create builds the first solution with it.")
     else:
@@ -215,8 +215,7 @@ def create(root: Path, name: str | None, confirmed: bool, wait: float, transfer:
     called = datetime.now().isoformat(timespec="seconds")
     env = tenant.environment(root)
     connected.need_role(env)                                        # 1
-    if env["role"] == "production":
-        raise ToolError(f"{env['alias']} has the role production: ppp import does not import there.")
+    tenant.refuse_read_only(env, "ppp import --create creates nothing there")
     config = load_config(root)
     adding = _new_transfer(config, name) if transfer else False
     if adding:

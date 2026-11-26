@@ -26,7 +26,7 @@ The keys stay those of the former `listen_definition.json` (German keys, kept so
 - `werte` on a choice field: the values an **existing** field must have; missing ones are added, existing ones stay in their order. Keep `werte` equal to the CHOICES.
 - `daten`: start values, inserted only for keys that are missing.
 - `setup` (each part optional): `laufListe` with the fields Art, Status, Modus, Start, Ende, Ergebnis, Meldung gets one entry per run; `versionEinstellung` (fields Wert, Beschreibung) receives the `schemaVersion`; `ersterAdmin` (fields Rolle, Aktiv) enters the caller as first admin while no active admin exists.
-- Large master data from a migration (hundreds of rows) is not loaded by the setup flow; decide per project how it gets in (separate flow reading files, or an import by the user).
+- Large master data from a migration (hundreds of rows) may go into the setup flow like any start values (`daten`); a separate flow reading files and an import by the user are the alternatives. The user chooses on a decision card; the setup flow is the simplest, one flow fewer.
 
 `ppp schema` checks the file: names, Name/StaticName, types, CHOICES and `werte`, prefix, start values against the fields, the fields the setup parts need.
 

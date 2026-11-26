@@ -188,7 +188,7 @@ def _live(root: Path) -> str:
         parts.append("last commit " + (last[:80] or "none"))
         if storage.of(config) == "local" and not quick:  # a quick folder has no backup (SM-14)
             try:
-                folder = storage.backup_folder(config)
+                folder = storage.backup_folder(config, root)
             except ToolError:
                 folder = None
             items = storage.backups(folder, config.get("prefix")) if folder else []

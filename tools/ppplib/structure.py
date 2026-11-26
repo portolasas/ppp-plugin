@@ -3,6 +3,7 @@ create files from templates (new) and archive packages (archive). Rules: entwurf
 """
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -11,7 +12,8 @@ import stat
 from datetime import date
 from pathlib import Path
 
-from . import catalog, gitutil, solution, storage
+from . import catalog, gitutil, solution, storage, tenant
+from .project import holds_project
 from . import walk as walkfile
 from .project import ToolError, check_publisher_name
 from .report import Report
@@ -71,6 +73,14 @@ def slug(title: str) -> str:
 
 
 # ------------------------------------------------------------------ init
+def file_language(fallback: str) -> str:
+    """The language of the files for people (user, 26.11.): the chat language of ~/.ppp/settings.json, else the
+    language of handbook and training. Code, identifiers and template headings stay English."""
+    from . import agent
+    given = str((agent.read_settings() or {}).get("language") or "")
+    return given if re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?", given) else fallback
+
+
 def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, language: str,
          solution: str | None, kind: str = "github", environment: str | None = None, confirm_import: bool = True,
          publisher: str | None = None, role: str | None = None, exchange: str = "local") -> list[str]:
@@ -102,11 +112,22 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
     root.mkdir(parents=True, exist_ok=True)
     if (root / "project.json").exists():
         raise ToolError(f"{root / 'project.json'} exists already; this is a ppp project. Use ppp check.")
+    broad = broad_problem(root)
+    if broad:
+        raise ToolError(f"{broad}. Create the project in a subfolder: ppp init \"{root / '<name>'}\" …, then open that folder "
+                        "in VS Code (File > Open Folder) and start a new chat there.")
     alias = slug(environment) if environment else None
+    # the user's own files in the opened folder stay where they are, outside git (L-16, 26.11.); in a git repository
+    # already, only what git does not track (tracked files stay tracked)
+    structure_names = set(CORE_FILES) | {d.split("/")[0] for d in CORE_DIRS} | set(OPTIONAL_DIRS)
+    material = sorted(p for p in root.iterdir() if not p.name.startswith(".") and p.name not in structure_names)
+    if material and gitutil.is_repo(root):
+        material = [p for p in material if not gitutil.git(root, "ls-files", "--", p.name, check=False).strip()]
     config = {"structureVersion": STRUCTURE_VERSION, "name": name, "prefix": prefix,
               **({"publisher": publisher} if publisher else {}), "mode": mode, "storage": kind,
               **({"exchange": "git"} if exchange == "git" else {}), **({"environment": alias, "confirmImport": confirm_import} if alias else {}), "modules": modules,
-              "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [], "handbookLanguage": language}
+              "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [], "handbookLanguage": language,
+              "fileLanguage": file_language(language)}
     module_lines = "\n".join(f"  - {m}: [components/{m}/README.md](components/{m}/README.md)" for m in modules) or "  - none yet"
     values = {"name": name, "mode": mode, "module_lines": module_lines}
     created, kept = [], []
@@ -135,7 +156,11 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
     (root / "exchange").mkdir(exist_ok=True)
     if exchange == "git":
         storage.write_ignore(root, "git")
+    kept_material = storage.keep_material(root, material)
     out = [f"Created ({len(created)}): " + ", ".join(created)]
+    if kept_material:
+        out.append(f"Material in the folder stays where it is, outside git (.gitignore): {', '.join(kept_material)}. "
+                   "Copy into inputs/ what the project works from.")
     if kept:
         out.append(f"Kept as they are ({len(kept)}): " + ", ".join(kept))
     if not gitutil.is_repo(root):
@@ -145,9 +170,8 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
         out.append("Storage github: set the remote origin (gh repo create --private --source . --remote origin, or "
                    "ppp storage github --remote <url>), then commit and push.")
     else:
-        out.append("Storage local: git without a remote; commit after each step, never push. Back up on request with "
-                   "ppp backup" + ("." if storage.backup_folder(config) else
-                                   "; no backup folder yet: ask for one on a card, ppp settings --backup <folder>."))
+        out.append("Storage local: git without a remote; commit after each step, never push. ppp backup at each "
+                   f"stopping point writes into {storage.backup_folder(config, root)}.")
     if alias:
         out.append(f"Connected to the environment {environment}: environments/{alias}.json "
                    + (f"with role {role}" if role else "without a role yet") + ", not in use; "
@@ -180,9 +204,10 @@ def _material(path: Path) -> str | None:
     return None
 
 
-def folder_problem(folder: Path) -> str | None:
-    """Why a folder cannot be a quick folder (SM-12), or None: it is empty or holds only material, is in no git
-    repository and is not a broad folder such as the home folder or Documents. OneDrive is fine (user, 2026-11-26)."""
+def broad_problem(folder: Path) -> str | None:
+    """Why a folder is too broad to be one project or one quick folder: the home folder or above it, Documents, Desktop
+    and the like, also the root of OneDrive and the folders redirected into it; or the folder of several projects,
+    which holds ppp projects or the backups beside them (user, 26.11.: one folder for all projects, one subfolder each)."""
     folder = folder.expanduser().resolve()
     home = Path.home().resolve()
     if folder == home or folder in home.parents or folder.parent == folder:
@@ -192,6 +217,21 @@ def folder_problem(folder: Path) -> str | None:
     if (parent == home and (name in BROAD or name.startswith("onedrive"))) or (in_onedrive_root and name in BROAD):
         # also "OneDrive - <company>" and Documents or Desktop redirected into it
         return f"{folder} is a broad folder that holds other work"
+    if folder.is_dir():
+        below = sorted(d.name for d in folder.iterdir() if d.is_dir() and holds_project(d))
+        if below or (folder / storage.SIBLING).is_dir():
+            return (f"{folder} is the folder of several projects ({', '.join(below[:4]) or storage.SIBLING}); a new project "
+                    "gets a folder of its own inside it")
+    return None
+
+
+def folder_problem(folder: Path) -> str | None:
+    """Why a folder cannot be a quick folder (SM-12), or None: it is empty or holds only material, is in no git
+    repository and is not a broad folder (broad_problem). OneDrive is fine (user, 2026-11-26)."""
+    folder = folder.expanduser().resolve()
+    broad = broad_problem(folder)
+    if broad:
+        return broad
     existing = next((p for p in (folder, *folder.parents) if p.is_dir()), None)
     top = gitutil.git(existing, "rev-parse", "--show-toplevel", check=False).decode("utf-8", "replace").strip() if existing else ""
     if top:
@@ -298,7 +338,7 @@ def init_quick(root: Path, solution: str | None = None, name: str | None = None,
     config = {"structureVersion": STRUCTURE_VERSION, "name": name or title, "prefix": prefix, "mode": "quick",
               "storage": "local", **({"environment": alias, "confirmImport": confirm_import} if alias else {}),
               "modules": modules, "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [],
-              "handbookLanguage": language}
+              "handbookLanguage": language, "fileLanguage": file_language(language)}
     created = []
     (root / "project.json").write_bytes((json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     created.append("project.json")
@@ -396,12 +436,18 @@ def from_quick(root: Path, name: str, prefix: str, modules: list[str], mode: str
     if kind not in storage.STORAGES:
         raise ToolError("Storage must be github or local")
     text = (root / "CHANGE.md").read_text(encoding="utf-8") if (root / "CHANGE.md").is_file() else ""
+    headings = re.findall(r"^## (.+?)\s*$", text, re.M)
+    missing = [s for s in ("Manual changes in the tenant", "Open points") if text and not any(h.startswith(s) for h in headings)]
+    if missing:     # a renamed section would lose its notes, the manual changes in the tenant among them (review 26.11.)
+        raise ToolError("CHANGE.md lacks the sections " + ", ".join(f"'## {s}'" for s in missing) + ": ppp init --from-quick "
+                        "carries them into STATE.md. Bring the headings back as in the template, then again.")
     changes = quick_changes(text)
     modules = list(dict.fromkeys([*(config.get("modules") or []), *modules]))
     new = {}
     for key, value in config.items():
         new[key] = value
     new.update(name=name, prefix=prefix, mode=mode, storage=kind, modules=modules, handbookLanguage=language)
+    new.setdefault("fileLanguage", file_language(language))
     path.write_bytes((json.dumps(new, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     module_lines = "\n".join(f"  - {m}: [components/{m}/README.md](components/{m}/README.md)" for m in modules) or "  - none yet"
     values = {"name": name, "mode": mode, "module_lines": module_lines}
@@ -533,11 +579,48 @@ def _validate_config(config: dict, rep: Report) -> None:
         rep.error("S project.json: " + problem)
     if "teamId" in config and not (isinstance(config["teamId"], str) and re.fullmatch(r"[0-9a-f]{8}", config["teamId"])):
         rep.error(f"S project.json: teamId {config['teamId']!r} is not the ID ppp team share wrote (8 hex digits)")
-    extra = set(config) - {"structureVersion", "name", "prefix", "mode", "storage", "exchange", "modules", "solutions",
-                           "handbookLanguage", "trainingFormat", "environment", "confirmImport", "publisher",
-                           "proven", "teamId"}
-    if extra:
-        rep.error("S project.json: unknown fields " + ", ".join(sorted(extra)))
+    if "pacDirect" in config and config["pacDirect"] not in tenant.PAC_DIRECT:
+        rep.error(f"S project.json: pacDirect {config['pacDirect']!r} is not one of deny, ask, allow")
+    if "fileLanguage" in config and not (isinstance(config["fileLanguage"], str) and re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?",
+                                                                                                     config["fileLanguage"])):
+        rep.warn(f"S project.json: fileLanguage {config['fileLanguage']!r} is not a language code such as de or en; "
+                 "files follow the chat language until it is")
+    if "extraEntries" in config:
+        given = config["extraEntries"]
+        bad = [e for e in given if not _relative(e)] if isinstance(given, list) else None
+        if bad is None or bad:
+            rep.error("S project.json: extraEntries must be a list of paths inside the project, relative with /, such as "
+                      "Vorlagen or components/notes" + (f" (not: {', '.join(map(repr, bad[:3]))})" if bad else ""))
+    known = {"structureVersion", "name", "prefix", "mode", "storage", "exchange", "modules", "solutions", "handbookLanguage",
+             "trainingFormat", "environment", "confirmImport", "publisher", "proven", "teamId", "pacDirect", "fileLanguage",
+             "extraEntries"}
+    extra = sorted(set(config) - known)
+    near = {k: m[0] for k in extra for m in [difflib.get_close_matches(k.casefold(), [n.casefold() for n in known], 1, 0.8)] if m}
+    for key, match in near.items():   # enviroment: the project would be offline, and the pac hook would let pac through
+        rep.warn(f"S project.json: {key} is no field ppp knows; meant {next(n for n in known if n.casefold() == match)}? "
+                 "Ask the user before changing it")
+    extra = [k for k in extra if k not in near]
+    if extra:   # a field of a newer ppp or one the user added: it changes nothing here
+        rep.warn("S project.json: fields this ppp does not know: " + ", ".join(extra))
+
+
+def _relative(entry: object) -> bool:
+    """An entry of extraEntries: a path inside the project, relative, with /."""
+    return (isinstance(entry, str) and bool(entry.strip("/ ")) and "\\" not in entry and ":" not in entry
+            and not entry.startswith("/") and ".." not in entry.split("/"))
+
+
+def _kept(root: Path, rel: str) -> bool:
+    """rel, or a folder above it, is the user's to keep (LEITPLANKEN L-6, L-16): in extraEntries of project.json, or
+    in a material block of .gitignore (ppp keep). Without regard to case, as Windows and macOS name files."""
+    try:
+        given = json.loads((root / "project.json").read_text(encoding="utf-8-sig")).get("extraEntries")
+    except (OSError, ValueError, AttributeError):
+        given = None
+    kept = {e.strip("/").casefold() for e in given if _relative(e)} if isinstance(given, list) else set()
+    kept |= {e.casefold() for e in storage.kept_material(root)}
+    parts = rel.strip("/").split("/")
+    return any("/".join(parts[:i]).casefold() in kept for i in range(1, len(parts) + 1))
 
 
 def _environments(root: Path, config: dict, rep: Report) -> None:
@@ -568,6 +651,9 @@ def _environments(root: Path, config: dict, rep: Report) -> None:
             rep.warn(f"{where}: {NO_ROLE} ppp connect --role development|test|production sets it.")
         if ("inUse" in data or own) and not isinstance(data.get("inUse"), bool):
             rep.error(f"{where}: inUse must be true or false (true: the solution is in productive use there)")
+        if "imports" in data and data["imports"] not in tenant.IMPORTS:
+            rep.error(f"{where}: imports must be card, auto or never (ppp connect --imports sets it); until then ppp only "
+                      "reads there")
         url = data.get("environmentUrl")
         if url is not None and not (isinstance(url, str) and ENVIRONMENT_URL.fullmatch(url)):
             rep.error(f"{where}: environmentUrl must be the address of the environment, https://<name>.crm<n>.dynamics.com")
@@ -589,23 +675,33 @@ def _environments(root: Path, config: dict, rep: Report) -> None:
                                            and isinstance(switches.get("readOn", ""), str)):
             rep.error(f"{where}: flowSwitches must be an object with the lists on and off (names of flows) and readOn (a date)")
         if own and rep.errors == before:
-            confirm = config.get("confirmImport", True) or data["inUse"]
+            chosen = data.get("imports")
+            mode = tenant.imports_of(data)
+            confirm = mode == "card" or (chosen != "auto" and (config.get("confirmImport", True) or data["inUse"]))
+            card = ("no import, ppp only reads (imports never)" if mode == "never"
+                    else "always" if confirm else "only on a deviation in the tenant")
             rep.info(f"S connected project: environment {alias}, role {data.get('role') or 'not set yet'}"
                      + (", in productive use" if data["inUse"] else "")
-                     + f"; card before each import: {'always' if confirm else 'only on a deviation in the tenant'}. Never call pac "
-                       "against the tenant yourself: only ppp connect, export, import, tenant, runs and members reach it.")
+                     + f"; card before each import: {card}. The tenant through ppp connect, export, import, tenant, runs "
+                       "and members; pac for local work (solution pack, unpack) is fine.")
 
 
-def _numbered(entries: list[str], where: str, rep: Report, suffix: str = "") -> None:
+def _numbered(root: Path, entries: list[str], where: str, rep: Report, suffix: str = "", active: frozenset = frozenset()) -> None:
+    """Names NNN-name: ppp new counts on, ppp reads only these as packages and decisions. A number twice among the
+    active packages is an error, since ppp archive and the package by number then fail; the rest a warning."""
     numbers: dict[str, str] = {}
     for e in entries:
         stem = e[:-len(suffix)] if suffix and e.endswith(suffix) else e
         m = NUMBERED.match(stem) if (not suffix or e.endswith(suffix)) else None
         if not m:
-            rep.error(f"S {where}/{e}: name must be NNN-name{suffix} (three digits, lower case, hyphens)")
+            if not _kept(root, f"{where}/{e}"):
+                rep.warn(f"S {where}/{e}: name is not NNN-name{suffix} (three digits, lower case, hyphens), so ppp does not "
+                         f"read it as one of {where}/; the user's file? keep it with ppp keep {where}/{e}, or rename it")
             continue
         if m.group(1) in numbers:
-            rep.error(f"S {where}: number {m.group(1)} used twice ({numbers[m.group(1)]}, {e})")
+            both = {numbers[m.group(1)], e} <= active
+            (rep.error if both else rep.warn)(f"S {where}: number {m.group(1)} used twice ({numbers[m.group(1)]}, {e})"
+                                              + ("; ppp archive and the package by number need one each" if both else ""))
         numbers[m.group(1)] = e
 
 
@@ -614,9 +710,16 @@ def _outside(root: Path, quick: bool = False) -> list[tuple[Path, bool]]:
     allowed = (set(QUICK_FILES) | set(QUICK_DIRS)) if quick else \
         set(CORE_FILES) | {d.split("/")[0] for d in CORE_DIRS} | set(OPTIONAL_DIRS)
     repo = gitutil.is_repo(root)
+    # the user's entries kept on purpose (ppp keep, L-6) and the lock files of Office beside them are no leftovers
+    found = [p for p in sorted(root.iterdir()) if not p.name.startswith(".") and p.name not in allowed
+             and not storage.SCRATCH.search(p.name) and not _kept(root, p.name)]
+    if repo and found:  # the user's material that .gitignore keeps outside git is no leftover (L-16)
+        names = "\0".join(p.name for p in found).encode("utf-8")
+        ignored = set(gitutil.git(root, "check-ignore", "-z", "--stdin", check=False, data=names)
+                      .decode("utf-8", "replace").split("\0"))
+        found = [p for p in found if p.name not in ignored]
     # a leftover outside git stays on one computer only, e.g. after a transition done on the other one
-    return [(p, repo and not gitutil.git(root, "ls-files", "--", p.name).strip())
-            for p in sorted(root.iterdir()) if not p.name.startswith(".") and p.name not in allowed]
+    return [(p, repo and not gitutil.git(root, "ls-files", "--", p.name).strip()) for p in found]
 
 
 def _is_link(path: Path) -> bool:
@@ -643,6 +746,118 @@ def package_leftovers(root: Path) -> list[Path]:
         return []
     return [p for p in sorted(changes.iterdir())
             if p.is_dir() and p.name != "archive" and not p.name.startswith(".") and _empty_tree(p) is not None]
+
+
+def keep(root: Path, names: list[str]) -> list[str]:
+    """ppp keep <path> …, after a card (LEITPLANKEN L-6, L-16): the user keeps these entries where they are, and ppp check
+    names them no more. One that git tracks goes into extraEntries of project.json; one outside git into a material
+    block of .gitignore, so no commit takes it and ppp backup does not wait for it (review 26.11.: an untracked entry in
+    extraEntries stopped ppp backup, and the way out was committing the user's file)."""
+    path = root / "project.json"
+    config = json.loads(path.read_text(encoding="utf-8-sig"))
+    given = config.get("extraEntries")
+    extra = [e for e in given if _relative(e)] if isinstance(given, list) else []
+    repo = gitutil.is_repo(root)
+    listed, outside, changed = [], [], False
+    for name in names:
+        rel = name.replace("\\", "/").strip().strip("/")
+        while rel.startswith("./"):
+            rel = rel[2:]
+        if not _relative(rel):
+            raise ToolError(f"{name}: a path inside the project, relative, such as Vorlagen or components/notes")
+        rel = _on_disk(root, rel)
+        target = root / rel
+        if not target.exists():
+            raise ToolError(f"{rel} does not exist in {root}")
+        if not _deviation(root, rel, config):
+            raise ToolError(f"{rel} is part of the structure: ppp keep takes only what ppp check names as outside it, so "
+                            "no working copy, package, decision or environment file drops out of git and the backup.")
+        tracked = not repo or bool(gitutil.git(root, "ls-files", "--", rel).strip())
+        if tracked:
+            same = [e for e in extra if e.strip("/").casefold() == rel.casefold()]
+            if not same:
+                extra.append(rel)
+                listed.append(rel)
+                changed = True
+            elif same != [rel]:     # notizen for Notizen/: the spelling on disk, which git knows
+                extra = [e for e in extra if e not in same] + [rel]
+                changed = True
+        else:
+            outside.append(target)
+            same = [e for e in extra if e.strip("/").casefold() == rel.casefold()]
+            if same:    # listed by hand before: outside git it belongs into .gitignore
+                extra = [e for e in extra if e not in same]
+                changed = True
+    ignored = storage.keep_material(root, outside)
+    if changed:
+        config = {k: v for k, v in config.items() if k != "extraEntries"}
+        if extra:
+            config["extraEntries"] = extra
+        path.write_bytes((json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    out = []
+    if listed:
+        out.append("Kept in the project, in extraEntries of project.json (ppp check names them no more): " + ", ".join(listed))
+    if ignored:
+        out.append("Kept in the folder, outside git (.gitignore): " + ", ".join(ignored) + "; no commit takes them, and ppp "
+                   "backup does not wait for them.")
+    if not (listed or ignored):
+        out.append("Kept already: " + ", ".join(names))
+    files = [f for f, on in (("project.json", changed), (".gitignore", bool(ignored))) if on]
+    if files:
+        out.append(f"Commit {' and '.join(files)}.")
+    return out
+
+
+def _deviation(root: Path, rel: str, config: dict) -> bool:
+    """rel, or a folder above it, is what ppp check names as outside the structure (review 26.11.: ppp keep took
+    solution/<Name>, a package and an environment file out of git and the backup)."""
+    parts = rel.split("/")
+    quick = config.get("mode") == "quick"
+    allowed = (set(QUICK_FILES) | set(QUICK_DIRS)) if quick else \
+        set(CORE_FILES) | {d.split("/")[0] for d in CORE_DIRS} | set(OPTIONAL_DIRS)
+    top = parts[0]
+    if top.startswith(".") or storage.SCRATCH.search(top):
+        return False
+    if top not in allowed:
+        return True
+    if len(parts) < 2 or parts[1].startswith("."):
+        return False
+    second, here = parts[1], root / top / parts[1]
+    if top == "components":
+        if second not in [m for m in config.get("modules") or [] if m in MODULES]:
+            return True
+        known = MODULE_PARTS.get(second)
+        if known is None or len(parts) < 3 or parts[2].startswith("."):
+            return False
+        third, path = parts[2], here / parts[2]
+        if third in known:      # only a loose file among the custom connectors
+            return third == "connectors" and len(parts) >= 4 and (path / parts[3]).is_file()
+        return not ((second == "power-automate" and path.suffix == ".md" or second == "office-scripts" and path.suffix == ".ts")
+                    and path.is_file())
+    if quick:
+        return False
+    if top == "specs":
+        return not (here.is_file() and here.suffix == ".md")
+    if top == "docs":
+        return second not in DOCS_DIRS
+    if top == "changes":
+        if second == "archive":
+            return len(parts) >= 3 and not (NUMBERED.match(parts[2]) and (here / parts[2]).is_dir())
+        return not (NUMBERED.match(second) and here.is_dir())
+    if top == "decisions":
+        return not (second.endswith(".md") and NUMBERED.match(second[:-3]))
+    return False
+
+
+def _on_disk(root: Path, rel: str) -> str:
+    """rel with its names as they are on disk: Windows and macOS find vorlagen as Vorlagen, git does not."""
+    here, parts = root, []
+    for part in rel.split("/"):
+        names = [p.name for p in here.iterdir()] if here.is_dir() else []
+        hit = part if part in names else next((n for n in names if n.casefold() == part.casefold()), part)
+        parts.append(hit)
+        here = here / hit
+    return "/".join(parts)
 
 
 def remove_leftovers(root: Path, dry_run: bool = False) -> list[str]:
@@ -672,8 +887,8 @@ def remove_leftovers(root: Path, dry_run: bool = False) -> list[str]:
     out = [("Plan, nothing changed yet. " if dry_run else "") + "Local leftovers without files "
            + ("to remove" if dry_run else "removed") + ": " + (", ".join(removed) or "-")]
     if kept:
-        out.append("Leftovers with files or links, untouched; move what is still needed to legacy/, inputs/ or exchange/: "
-                   + ", ".join(kept))
+        out.append("Leftovers with files or links, untouched, perhaps the user's: ask on a card whether to keep them "
+                   "(ppp keep <path>) or move them: " + ", ".join(kept))
     return out
 
 
@@ -684,12 +899,14 @@ def _leftovers(root: Path, copies: list, rep: Report, quick: bool = False) -> No
             continue
         empty = _empty_tree(p) if local and p.is_dir() else None
         if empty is not None:
-            rep.error(f"S not part of the structure: {p.name}/ (not in git: a local leftover without files, {empty} folders; "
-                      "remove it with ppp tidy --leftovers after a card)")
+            rep.warn(f"S not part of the structure: {p.name}/ (not in git: a local leftover without files, {empty} folders; "
+                     "ppp tidy --leftovers removes it after a card)")
         else:
-            rep.error(f"S not part of the structure{' of mode quick' if quick else ''}: {p.name}{'/' if p.is_dir() else ''}"
-                      + (" (not in git: a local leftover; move what is still needed to legacy/, inputs/ or exchange/, "
-                         "then delete it)" if local else ""))
+            rep.warn(f"S not part of the structure{' of mode quick' if quick else ''}: {p.name}{'/' if p.is_dir() else ''}"
+                     + (" (not in git; " if local else " (")
+                     + f"the user's? ask on a card: keep it here, ppp keep {p.name}"
+                     + (", outside git" if local else "") + ("" if quick else "; or move it into inputs/, legacy/ or docs/")
+                     + ")")
 
 
 def _publisher(root: Path, config: dict, in_settings: str | None, rep: Report) -> None:
@@ -728,12 +945,13 @@ def _components(root: Path, config: dict, rep: Report, quick: bool = False) -> l
         for p in sorted(comp.iterdir()):
             if p.name.startswith("."):
                 continue
-            if p.name not in modules:
-                rep.error(f"S components/{p.name}: not an active module in project.json")
+            if p.name not in modules and not _kept(root, f"components/{p.name}"):
+                rep.warn(f"S components/{p.name}: not an active module in project.json (add the module, keep it with ppp "
+                         f"keep components/{p.name}, or move it)")
         for m in modules:
             folder = comp / m
             if not quick and not (folder / "README.md").is_file():
-                rep.error(f"S components/{m}/README.md missing (inventory of the module)")
+                rep.warn(f"S components/{m}/README.md missing (inventory of the module)")
             parts = MODULE_PARTS.get(m)
             if parts and folder.is_dir():
                 for p in sorted(folder.iterdir()):
@@ -743,14 +961,17 @@ def _components(root: Path, config: dict, rep: Report, quick: bool = False) -> l
                         continue  # <flow>.md
                     if m == "office-scripts" and p.is_file() and p.suffix == ".ts":
                         continue  # <script>.ts
-                    rep.error(f"S components/{m}/{p.name}: not part of the module structure")
+                    if not _kept(root, f"components/{m}/{p.name}"):
+                        rep.warn(f"S components/{m}/{p.name}: not part of the module structure (a script belongs in "
+                                 f"generator/ or tests/; the user may keep it here: ppp keep components/{m}/{p.name})")
                 # a custom connector is a component of its own that other projects reuse: one folder each with its
                 # definition, script, test bodies and README (GEN-20261110-MAC-02)
                 loose = [p.name for p in sorted((folder / "connectors").iterdir())
-                         if p.is_file() and not p.name.startswith(".")] if (folder / "connectors").is_dir() else []
+                         if p.is_file() and not p.name.startswith(".") and not _kept(root, f"components/{m}/connectors/{p.name}")
+                         ] if (folder / "connectors").is_dir() else []
                 if loose:
-                    rep.error(f"S components/{m}/connectors/{loose[0]}: a custom connector has its own folder, "
-                              f"components/{m}/connectors/<name>/")
+                    rep.warn(f"S components/{m}/connectors/{loose[0]}: a custom connector has its own folder, "
+                             f"components/{m}/connectors/<name>/")
             if m == "office-scripts" and folder.is_dir() and (folder / "README.md").is_file():
                 _script_inventory(folder, rep)
     return modules
@@ -776,11 +997,11 @@ def _script_inventory(folder: Path, rep: Report) -> None:
     files = sorted(p.name for p in folder.glob("*.ts") if p.is_file())
     for name in files:
         if name not in listed:
-            rep.error(f"S components/office-scripts/{name}: not in the inventory; add its row to README.md (file in the "
-                      "library, parameters, returns, since)")
+            rep.warn(f"S components/office-scripts/{name}: not in the inventory; add its row to README.md (file in the "
+                     "library, parameters, returns, since)")
     for name in listed:
         if name not in files:
-            rep.error(f"S components/office-scripts/README.md names {name}, the file is missing")
+            rep.warn(f"S components/office-scripts/README.md names {name}, the file is missing")
 
 
 def _solution_folders(root: Path, config: dict, rep: Report) -> None:
@@ -790,7 +1011,9 @@ def _solution_folders(root: Path, config: dict, rep: Report) -> None:
     if sol.is_dir():
         for p in sorted(sol.iterdir()):
             if not p.name.startswith(".") and p.name not in names:
-                rep.error(f"S solution/{p.name}: not a solution in project.json")
+                rep.error(f"S solution/{p.name}: not a solution in project.json; the commands that take the only folder "
+                          "of solution/ could take the wrong one. ppp unpack registers a solution; another folder moves out "
+                          "after a card")
         for n in names:
             if n and not (sol / n).is_dir():
                 rep.info(f"S solution/{n}: not exported yet")
@@ -837,7 +1060,7 @@ def _change_file(root: Path, rep: Report) -> None:
     headings = re.findall(r"^## (.+?)\s*$", text, re.M)
     for s in QUICK_SECTIONS:
         if not any(h.startswith(s) for h in headings):
-            rep.error(f"S CHANGE.md: section '## {s}' missing (keep the headings of the template)")
+            rep.warn(f"S CHANGE.md: section '## {s}' missing (a heading of the template; ppp init --from-quick reads it)")
     if len(text) > CHANGE_BUDGET:
         rep.warn(f"S CHANGE.md: {len(text):,} characters, more than {CHANGE_BUDGET:,}: condense the completed changes to a few "
                  "lines each and leave the rest to git")
@@ -886,11 +1109,11 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
         return _check_quick(root, config, rep, notes)
 
     for f in CORE_FILES:
-        if not (root / f).is_file():
-            rep.error(f"S core file missing: {f}")
+        if not (root / f).is_file():    # README, ROADMAP and CLAUDE.md block no step (review 26.11.)
+            (rep.warn if f in ("README.md", "ROADMAP.md", "CLAUDE.md") else rep.error)(f"S core file missing: {f}")
     for d in CORE_DIRS:
-        if not (root / d).is_dir():
-            rep.error(f"S core folder missing: {d}/")
+        if not (root / d).is_dir():     # ppp new needs changes/, changes/archive/ and decisions/
+            (rep.error if d in ("changes", "changes/archive", "decisions") else rep.warn)(f"S core folder missing: {d}/")
     in_git = storage.exchange_of(config) == "git"
     if not (root / "exchange").exists():  # not in git or empty there, so a fresh clone lacks it
         (root / "exchange").mkdir()
@@ -906,6 +1129,9 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
         else:
             rep.warn(f"{text}: compare both, keep the right content in {original}, delete the copy after a card")
     _leftovers(root, copies, rep)
+    kept = storage.kept_material(root)
+    if kept:   # the user's own files, outside git on purpose (L-16, 26.11.)
+        rep.info(f"S material kept in the folder, outside git: {', '.join(kept[:6])}" + (" …" if len(kept) > 6 else ""))
     for name in OPTIONAL_DIRS:
         if (root / name).exists() and not (root / name).is_dir():
             rep.error(f"S {name} must be a folder")
@@ -923,23 +1149,28 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
                      "ppp tidy --leftovers removes it")
         entries = [p.name for p in changes.iterdir() if not p.name.startswith(".") and p.name != "archive" and p.name not in leftovers]
         archived = [p.name for p in (changes / "archive").iterdir() if not p.name.startswith(".")] if (changes / "archive").is_dir() else []
-        _numbered(entries + archived, "changes", rep)
+        _numbered(root, entries + archived, "changes", rep, active=frozenset(entries))
         for name in entries + archived:
             folder = changes / name if name in entries else changes / "archive" / name
+            if _kept(root, gitutil.rel(root, folder)):
+                continue
             if not folder.is_dir():
-                rep.error(f"S changes/{name}: a package is a folder")
+                if NUMBERED.match(name) and not _kept(root, gitutil.rel(root, folder)):    # a misnamed one is named already
+                    rep.warn(f"S {gitutil.rel(root, folder)}: a package is a folder; the user's file? keep it with ppp keep "
+                             f"{gitutil.rel(root, folder)}, or move it")
                 continue
             for f in ("proposal.md", "tasks.md"):
                 if not (folder / f).is_file():
-                    rep.error(f"S {gitutil.rel(root, folder)}/{f} missing")
+                    rep.warn(f"S {gitutil.rel(root, folder)}/{f} missing (a light package may do with tasks.md)"
+                             if f == "proposal.md" else f"S {gitutil.rel(root, folder)}/{f} missing")
     decisions = root / "decisions"
     if decisions.is_dir():
-        _numbered([p.name for p in decisions.iterdir() if not p.name.startswith(".")], "decisions", rep, ".md")
+        _numbered(root, [p.name for p in decisions.iterdir() if not p.name.startswith(".")], "decisions", rep, ".md")
     specs = root / "specs"
     if specs.is_dir():
         for p in sorted(specs.iterdir()):
-            if not p.name.startswith(".") and not (p.is_file() and p.suffix == ".md"):
-                rep.error(f"S specs/{p.name}: specs/ holds one .md file per capability")
+            if not p.name.startswith(".") and not (p.is_file() and p.suffix == ".md") and not _kept(root, f"specs/{p.name}"):
+                rep.warn(f"S specs/{p.name}: specs/ holds one .md file per capability (ppp keep specs/{p.name} keeps it)")
 
     _solution_folders(root, config, rep)
 
@@ -950,8 +1181,8 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
     docs = root / "docs"
     if docs.is_dir():
         for p in sorted(docs.iterdir()):
-            if not p.name.startswith(".") and p.name not in DOCS_DIRS:
-                rep.error(f"S docs/{p.name}: docs/ holds only {', '.join(DOCS_DIRS)}")
+            if not p.name.startswith(".") and p.name not in DOCS_DIRS and not _kept(root, f"docs/{p.name}"):
+                rep.warn(f"S docs/{p.name}: docs/ usually holds {', '.join(DOCS_DIRS)} (ppp keep docs/{p.name} keeps it)")
 
     handbook = root / "docs" / "handbook" / "walks"
     for p in sorted(handbook.glob("*.json")) if handbook.is_dir() else []:
@@ -970,7 +1201,7 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
         headings = re.findall(r"^## (.+?)\s*$", text, re.M)
         for s in STATE_SECTIONS:
             if s not in headings:
-                rep.error(f"S STATE.md: section '## {s}' missing (keep the headings of the template)")
+                rep.warn(f"S STATE.md: section '## {s}' missing (a heading of the template)")
         if len(text) > STATE_BUDGET:
             extra = [h for h in headings if h not in STATE_SECTIONS]
             rep.warn(f"S STATE.md: {len(text):,} characters, more than {STATE_BUDGET:,}: keep only the current state, "
@@ -978,10 +1209,10 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
                      + (f"; sections beyond the template: {', '.join(extra[:4])}" if extra else ""))
         m = re.search(r"^## Mode\s*\n+(\w+)", text, re.M)
         if m and config.get("mode") and m.group(1) != config["mode"]:
-            rep.error(f"S STATE.md: mode {m.group(1)} differs from project.json ({config['mode']})")
+            rep.warn(f"S STATE.md: mode {m.group(1)} differs from project.json ({config['mode']})")
     claude = root / "CLAUDE.md"
     if claude.is_file() and "AGENTS.md" not in claude.read_text(encoding="utf-8"):
-        rep.error("S CLAUDE.md must refer to AGENTS.md")
+        rep.warn("S CLAUDE.md does not refer to AGENTS.md: Claude Code then misses the project rules")
 
     _git_settings(root, config, modules, in_git, repo, rep)
     if config:
@@ -1130,15 +1361,8 @@ def new(root: Path, kind: str, title: str, machine: str = "MAC") -> Path:
         raise ToolError(f"Exists already: {gitutil.rel(root, path)}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
-    _drop_placeholder(path.parent)
+    # .gitkeep stays: its deletion stayed uncommitted beside the new file (LEITPLANKEN Q11), and ppp check skips it
     return path
-
-
-def _drop_placeholder(folder: Path) -> None:
-    """.gitkeep only keeps an empty core folder in git."""
-    keep = folder / ".gitkeep"
-    if keep.exists() and any(p.name != ".gitkeep" for p in folder.iterdir()):
-        keep.unlink()
 
 
 def spec_delta(root: Path, package: str, capability: str) -> Path:
@@ -1183,9 +1407,6 @@ def archive(root: Path, ref: str) -> list[str]:
             gitutil.git(root, "add", "-A", "--", old, new)
     else:
         shutil.move(str(folder), str(target))
-    keep = root / "changes" / "archive" / ".gitkeep"
-    if keep.exists():
-        keep.unlink()
     out = [f"Archived {folder.name} to changes/archive/."]
     if deltas:
         out.append("Spec changes to merge into specs/ (if not done yet): " + ", ".join(d.name for d in deltas))

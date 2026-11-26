@@ -1,6 +1,6 @@
 """Hooks of ppp (PLUGIN PL-12): SessionStart, Stop, PreCompact, PreToolUse. Only in ppp projects (project.json); outside
-them SessionStart only keeps ~/.ppp/tool-call.txt up to date, without output, so a session that starts elsewhere after
-an update does not call the old copy of the plugin.
+them SessionStart keeps ~/.ppp/tool-call.txt up to date, so a session that starts elsewhere after an update does not call
+the old copy of the plugin, and names the ppp projects in the subfolders (the folder of all projects, L-12, 26.11.).
 Each tool has its own hook file that names it (PL-5, PL-18): hooks/hooks.json passes `claude` for Claude Code,
 com.github.copilot/hooks/hooks.json passes `copilot` for VS Code, which runs them in the Agents view (agent host);
 in the session target Local the policy ChatHooks switches them off (PL-16).
@@ -50,10 +50,15 @@ PAC_CALL = re.compile(r"(?:^|[\n;|&({`]|\$\()\s*" + _WRAPPER
                       + r"""(?:"[^"\n]*[\\/]|'[^'\n]*[\\/]|[^\s"'|;&()]*[\\/]|["'])?pac(?:\.exe|\.cmd|\.bat)?["']?(?=\s|$|[;|&)])""",
                       re.I)
 TERMINAL = re.compile(r"bash|shell|terminal|command|exec", re.I)
-DENIED = ("ppp: this project is connected to the tenant (environment {alias}), and this command calls pac itself. Never call pac "
-          "there: the tool carries the checks a direct call skips. The tenant: ppp connect, ppp export, ppp import, ppp tenant, ppp runs, ppp members. "
-          "An export or a package on disk: ppp unpack, ppp pack. What these do not offer goes to the user on a card. If the "
-          "command only quotes pac in a text, write that text with the file tool.")
+# pac that works on files only, never on the tenant: free in every project (LEITPLANKEN L-5, 26.11.)
+LOCAL_PAC = re.compile(r"""\s*(?:help|--?help|-h|-\?|--?version|solution\s+(?:pack|unpack|create-settings|init|add-reference)"""
+                       r"""|canvas\s+(?:pack|unpack))(?=\s|$|[;|&)"'])""", re.I)
+PAC_DIRECT = ("deny", "ask", "allow")   # project.json pacDirect: the user's choice for pac against the tenant
+DENIED = ("ppp: this project is connected to the tenant (environment {alias}), and this command calls pac against the tenant. "
+          "The ppp commands carry the checks a direct call skips: ppp connect, ppp export, ppp import, ppp tenant, ppp runs, "
+          "ppp members. pac for local work (solution pack, unpack, create-settings, help) is fine. What these do not offer "
+          "goes to the user on a card; the user may also choose direct pac calls, on a card of its own that "
+          "ppp connect --pac-direct names. If the command only quotes pac in a text, write that text with the file tool.")
 
 
 def state_within(content: str, room: int, first: tuple = FIRST, name: str = "STATE.md") -> str:
@@ -124,17 +129,19 @@ def session_start(data: dict, root: Path, tool: str) -> dict:
     registry.note(root, config)  # the register of this computer (HOME HO-3); never raises
     quick = config.get("mode") == "quick"
     head = [] if tool == "copilot" else [agent.body()]
-    if quick:   # SCHNELLMODUS SM-6, SM-7, SM-14
-        where = ("commit after each step, never push" if config.get("storage") == "local"
-                 else "commit and push after each step")
-        head += ["## This session",
-                 f"- Quick folder (mode quick, skill ppp-quick): {config.get('name', root.name)} in {root}; CHANGE.md instead of "
-                 f"STATE.md, ROADMAP.md and packages; {where}; one stopping point once CHANGE.md stands"]
-    else:
-        head += ["## This session",
-                 f"- Project: {config.get('name', root.name)} in {root}"
-                 + (" (storage local: commit, never pull or push; ppp backup on request)" if config.get("storage") == "local" else "")]
+    from ppplib import situation    # the same lines as at the top of ppp check (KERNREGELN, stage 1)
+    try:
+        rules = situation.lines(root, config, settings if isinstance(settings, dict) else None)
+    except Exception:   # the start of a session never fails by them
+        rules = []
+    head += ["## This session",
+             (f"- Quick folder (mode quick, skill ppp-quick): {config.get('name', root.name)} in {root}" if quick
+              else f"- Project: {config.get('name', root.name)} in {root}")]
+    head += [f"- {line}" for line in rules]
     head.append(f"- Tool call: {agent.tool_command('powershell' if tool == 'copilot' else 'posix')} <command>")
+    if tool == "copilot":  # a chat started without the agent ppp lacks them (pilot, 24.11.)
+        head.append(f"- Core rules of ppp: the agent ppp carries them; if your instructions lack them, read {agent.SOURCE} "
+                    "first.")
     if isinstance(settings, dict) and settings and quick:
         head.append(f"- Settings: language {settings.get('language')}, guidance {settings.get('guidance')}; the publisher comes "
                     "from the solution (mode quick)")
@@ -160,6 +167,29 @@ def session_start(data: dict, root: Path, tool: str) -> dict:
     if tool == "copilot":  # the agent host drops hookSpecificOutput (Nachtest 4, 25.10.)
         return {"additionalContext": text[:LIMIT]}
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text[:LIMIT]}}
+
+
+def projects_below(cwd: str) -> list[Path]:
+    """ppp projects in the subfolders of a folder that is no project itself, e.g. the folder of all projects."""
+    try:
+        start = Path(cwd).resolve()
+        return sorted(d for d in start.iterdir() if d.is_dir() and is_ppp_config(d / "project.json"))[:20]
+    except OSError:
+        return []
+
+
+def outside_start(cwd: str, tool: str) -> dict | None:
+    """SessionStart outside a project: name the projects in the subfolders, so the chat moves into one (L-12)."""
+    found = projects_below(cwd) if cwd else []
+    if not found:
+        return None
+    text = ("## This session\n- This folder is no ppp project, but it holds ppp projects: "
+            + ", ".join(f"{d.name} ({d})" for d in found)
+            + ". Work happens in the project folder: ask which one on a card, then tell the user to open it in VS Code "
+              "(File > Open Folder) and start a new chat there.\n")
+    if tool == "copilot":
+        return {"additionalContext": text}
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
 
 
 def stop(data: dict, root: Path, tool: str) -> dict | None:
@@ -215,17 +245,26 @@ def command_lines(data: dict) -> list[str]:
     return [v for v in given.values() if isinstance(v, str)] if TERMINAL.search(name) else []
 
 
+def tenant_pac(line: str) -> bool:
+    """True when the line calls pac for anything but local work on files (LOCAL_PAC)."""
+    return any(not LOCAL_PAC.match(line, m.end()) for m in PAC_CALL.finditer(line))
+
+
 def pre_tool_use(data: dict, root: Path, tool: str) -> dict | None:
     lines = command_lines(data)
-    if not any(PAC_CALL.search(line) for line in lines):
+    if not any(tenant_pac(line) for line in lines):
         return None
     try:
-        alias = json.loads((root / "project.json").read_text(encoding="utf-8-sig")).get("environment")
+        config = json.loads((root / "project.json").read_text(encoding="utf-8-sig"))
+        alias, direct = config.get("environment"), config.get("pacDirect", "deny")
     except (OSError, ValueError, AttributeError):
         return None
     if not isinstance(alias, str) or not alias:
         return None  # offline: the tenant is out of reach anyway, and the rules name ppp pack and ppp unpack
-    answer = {"permissionDecision": "deny", "permissionDecisionReason": DENIED.format(alias=alias)}
+    if direct == "allow":
+        return None  # the user's choice (L-5)
+    decision = "ask" if direct == "ask" else "deny"
+    answer = {"permissionDecision": decision, "permissionDecisionReason": DENIED.format(alias=alias)}
     if tool == "copilot":  # both forms refuse in the agent host (pac test round 1, H3 and H4); this one names no event
         return answer
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", **answer}}
@@ -241,13 +280,17 @@ def main() -> int:
         data = json.loads(raw) if raw.strip() else {}
         root = project_root(data.get("cwd") or "")
         if root is None:
-            if event == "SessionStart":     # outside a project only this: the tool call of this copy after an update
+            if event == "SessionStart":     # outside a project: the tool call of this copy after an update
                 try:
                     from ppplib import agent
                     agent.write_tool_call()
                     agent.note_hook(tool)
                 except Exception:  # noqa: BLE001 – outside a project nothing is said, not even an error
                     pass
+                out = outside_start(data.get("cwd") or "", tool)  # and the projects in the subfolders (L-12)
+                if out:
+                    sys.stdout.reconfigure(encoding="utf-8")
+                    print(json.dumps(out, ensure_ascii=False))
             return 0
         handler = {"SessionStart": session_start, "Stop": stop, "PreCompact": pre_compact, "PreToolUse": pre_tool_use}.get(event)
         out = handler(data, root, tool) if handler else None

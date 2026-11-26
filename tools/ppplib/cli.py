@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import VERSION, canvas, flows, gitutil, importlog, pbi, project, solution, storage, structure, walk
+from . import VERSION, canvas, flows, gitutil, importlog, pbi, project, solution, storage, structure, tenant, walk
 from .project import ToolError, find_root, load_config, solution_dir
 from .report import Report
 from .verify import verify
@@ -40,10 +40,11 @@ def _take_export(root: Path, zip_path: Path, *, force: bool = False, no_commit: 
     info = solution.zip_manifest(zip_path)
     target = root / "solution" / info["uniqueName"]
     repo = gitutil.is_repo(root)
-    if repo and target.exists() and not force:
+    if repo and target.exists():     # never, not even with --force (LEITPLANKEN L-8): uncommitted work has no other copy
         dirty = gitutil.git(root, "status", "--porcelain", "--", gitutil.rel(root, target)).decode().strip()
         if dirty:
-            raise ToolError(f"Uncommitted changes in {gitutil.rel(root, target)} would be lost. Commit them or use --force.")
+            raise ToolError(f"Uncommitted changes in {gitutil.rel(root, target)} would be lost. Commit them first, or, when the "
+                            f"user wants them gone, discard them with git restore -- {gitutil.rel(root, target)} after a card.")
     solution.unpack(zip_path, target)
     print(f"Unpacked {zip_path.name} to {gitutil.rel(root, target)}")
     kept = solution.keep_volatile(root, target) if repo else []
@@ -781,8 +782,14 @@ def cmd_settings(a) -> int:
 
 
 def cmd_check(a) -> int:
-    from . import agent, connected, registry, team
+    from . import agent, connected, registry, situation, team
     root = find_root(a.project)
+    try:    # first, before the fetch and the tenant: a long or cut output keeps them (KERNREGELN, review 26.11.)
+        rules = situation.text(root, load_config(root), agent.read_settings())
+    except (ToolError, OSError, ValueError):
+        rules = ""
+    if rules:
+        print(rules, flush=True)
     registry.note(root)  # the register of this computer (HOME HO-3)
     update = agent.update_clone()
     rep = structure.check(root, update, agent.agent_note(),
@@ -808,16 +815,25 @@ def cmd_connect(a) -> int:
     from . import connected, move, publisher, tenant
     root = find_root(a.project)
     if a.target:    # a move target: only environments/<target>.json is written (ERWEITERUNGEN C.1)
-        if a.role != "test":
-            raise ToolError("ppp connect --target needs --role test: a move goes to the user test only.")
+        if a.role not in ("test", "production"):
+            raise ToolError("ppp connect --target needs --role test or --role production: the role of the move target.")
         if not a.name:
-            raise ToolError("ppp connect --target needs the display name of the move target: ppp connect \"<Name>\" --role test --target.")
-        if a.off or a.confirm_import is not None:
-            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off or --confirm-import, "
-                            "which belong to project.json.")
-        print("\n".join(move.connect_target(root, a.name, _yes(a.in_use))))
+            raise ToolError("ppp connect --target needs the display name of the move target: ppp connect \"<Name>\" --role "
+                            "test|production --target.")
+        if a.off or a.confirm_import is not None or a.pac_direct:
+            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off, "
+                            "--confirm-import or --pac-direct, which belong to project.json.")
+        print("\n".join(move.connect_target(root, a.name, _yes(a.in_use), a.role, a.imports)))
         return 0
-    lines = connected.connect(root, a.name or None, a.role, _yes(a.in_use), _yes(a.confirm_import), a.off)
+    if a.pac_direct:    # project.json only, no tenant call; ask and allow after their card
+        if a.name or a.role or a.in_use or a.confirm_import or a.imports or a.off:
+            raise ToolError("ppp connect --pac-direct stands alone: the connection is set by another ppp connect.")
+        lines = connected.set_pac_direct(root, a.pac_direct, a.confirmed)
+        print("\n".join(lines))
+        return 1 if lines and lines[-1].startswith("CONFIRM FIRST") else 0
+    if a.confirmed is not None:
+        raise ToolError("--confirmed belongs to --pac-direct here.")
+    lines = connected.connect(root, a.name or None, a.role, _yes(a.in_use), _yes(a.confirm_import), a.off, a.imports)
     if not a.off and load_config(root).get("mode") != "quick":  # the publisher of the settings there (ERWEITERUNGEN A.1);
         lines += publisher.connect_lines(root, tenant.environment(root))   # mode quick has the solution's only (SM-13)
     print("\n".join(lines))
@@ -856,7 +872,7 @@ def cmd_import(a) -> int:
         raise ToolError("--transfer goes with --create --solution <UniqueName>.")
     if a.solution:
         raise ToolError("--solution goes with --create; ppp import imports the package solution of project.json.")
-    if a.environment:   # the move into a target of role test (ERWEITERUNGEN C.1)
+    if a.environment:   # the move into a target of role test or production (ERWEITERUNGEN C.1)
         if a.package:
             raise ToolError(f"a move takes the export of {_project_alias(root)}, no package.")
         if a.restore:
@@ -954,6 +970,11 @@ def cmd_restore(a) -> int:
     return 0
 
 
+def cmd_move(a) -> int:
+    print("\n".join(storage.move(find_root(a.project), Path(a.target))))
+    return 0
+
+
 def cmd_migrate(a) -> int:
     print("\n".join(structure.migrate(find_root(a.project))))
     return 0
@@ -979,6 +1000,19 @@ def cmd_tidy(a) -> int:
     from . import exchange
     root = find_root(a.project)
     print("\n".join(structure.remove_leftovers(root, a.dry_run) if a.leftovers else exchange.tidy(root, a.keep, a.dry_run)))
+    return 0
+
+
+def cmd_checkpoint(a) -> int:
+    from . import checkpoint
+    code, lines = checkpoint.run(find_root(a.project), a.after, a.pause)
+    print("\n".join(lines))
+    return code
+
+
+def cmd_keep(a) -> int:
+    root = find_root(a.project)
+    print("\n".join(structure.keep(root, a.paths)))
     return 0
 
 
@@ -1109,7 +1143,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("zip", help="export ZIP, usually in exchange/")
     c.add_argument("--no-commit", action="store_true", help="unpack only")
     c.add_argument("--message", default="", help="commit message instead of 'Export <name> <version>'")
-    c.add_argument("--force", action="store_true", help="replace the folder even with uncommitted changes")
+    c.add_argument("--force", action="store_true", help=argparse.SUPPRESS)  # older calls; uncommitted work is never replaced
 
     c = command("inventory", cmd_inventory, "List flows compactly: trigger, connection references, action tree with type, line and runAfter.")
     c.add_argument("filter", nargs="?", default="", help="part of the flow file name")
@@ -1139,17 +1173,31 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("name", nargs="?", default="", help="display name of the environment (default: the connected one, else "
                                                        "'Citizen Developments')")
     c.add_argument("--role", choices=structure.ENVIRONMENT_ROLES, default=None,
-                   help="what the environment is for: development (built and imported here), test (the user test; imports "
-                        "after a card) or production (read only). pac does not name it, so the first connect needs it; "
-                        "afterwards the role in environments/<alias>.json counts")
+                   help="what the environment is for: development (built and imported here), test (the user test) or "
+                        "production (the solution is used there); test and production get a card before each import, "
+                        "--imports changes that. pac does not name it, so the first connect needs it; afterwards the role "
+                        "in environments/<alias>.json counts")
     c.add_argument("--in-use", choices=("yes", "no"), default=None,
-                   help="yes: the solution is in productive use there, so a card comes before every import")
+                   help="yes: the solution is in productive use there, so a card comes before every import (not with "
+                        "--imports auto)")
     c.add_argument("--confirm-import", choices=("yes", "no"), default=None,
-                   help="card before every import (yes, default), or only on a deviation in the tenant and on a first import (no)")
+                   help="card before every import (yes, default), or only on a deviation in the tenant and on a first import "
+                        "(no); --imports auto overrides yes")
+    c.add_argument("--imports", choices=tenant.IMPORTS, default=None,
+                   help="what ppp may do in this environment, the user's choice: card (a card before each import; the "
+                        "default for the roles test and production), auto (a card only where the import itself asks: "
+                        "drift, the first import, a new solution) or never (ppp only reads); with --target for the target")
+    c.add_argument("--pac-direct", choices=tenant.PAC_DIRECT, default=None,
+                   help="the user's choice, after a card, for pac calls against the tenant outside the ppp commands: deny "
+                        "(the hook stops them; default), ask (the editor asks before each) or allow; writes project.json only; "
+                        "ask and allow answer CONFIRM FIRST, then the same command with --confirmed <code>")
+    c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
+                   help="with --pac-direct ask or allow: the code its CONFIRM FIRST line names, after the user's card")
     c.add_argument("--off", action="store_true", help="make the project offline again; the environment file stays")
     c.add_argument("--target", action="store_true",
-                   help="with a name and --role test: connect a move target, an environment for the user test; writes only "
-                        "environments/<target>.json, project.json keeps its environment. Then ppp import --environment <target>")
+                   help="with a name and --role test or production: connect a move target, a second environment (the user "
+                        "test, or production); writes only environments/<target>.json, project.json keeps its environment. "
+                        "Then ppp import --environment <target>")
 
     c = command("export", cmd_export, "Connected projects: fetch the solution (default: the transfer solution, else the main "
                                       "solution) from the tenant, unpack it to solution/<UniqueName>/ and commit it as "
@@ -1167,7 +1215,7 @@ def build_parser() -> argparse.ArgumentParser:
                                       "project's package solution, unmanaged, the file its report names, its version above the "
                                       "one online, no import running, no drift in the tenant (the export taken for this check "
                                       "stays as backup in exchange/tenant/). Reads the result from the server: version, import "
-                                      "record, flow switches, bindings. Never into an environment of role production.", False)
+                                      "record, flow switches, bindings. Never where environments/<alias>.json says imports never.", False)
     c.add_argument("package", nargs="?", default="", help="the ZIP (default: the newest package of the package solution in exchange/)")
     c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
                    help="the user confirmed this import on a card: the code its CONFIRM FIRST line names. Without it the command "
@@ -1193,7 +1241,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "project.json gets it with the role transfer when the import starts (with --confirmed)")
     c.add_argument("--environment", default="", metavar="TARGET",
                    help="move instead: the fresh export of the main solution from the project's environment, same version, into "
-                        "the move target of environments/<target>.json (role test), with its bindings and values; no package "
+                        "the move target of environments/<target>.json (role test or production), with its bindings and "
+                        "values; no package "
                         "argument, no --restore. Always after a card")
     c.add_argument("--raise-version", action="store_true",
                    help="with --environment, mode large only: instead of the move raise the version of the main solution in "
@@ -1346,11 +1395,12 @@ def build_parser() -> argparse.ArgumentParser:
                         "and imported from another; local: ZIPs stay out of git (the default of a project). Writes "
                         "project.json and .gitignore and commits nothing")
 
-    c = command("backup", cmd_backup, "Back up a local project on request: the whole git history as one checked bundle "
-                                      "<prefix>_<time>_<commit>.bundle in <backupFolder>/<prefix>/ (ppp settings "
-                                      "--backup); only without uncommitted changes, none when nothing is new; the "
-                                      "newest 10 stay. A project shared with the team (ppp team share) backs up into "
-                                      "the team folder instead, under the person's name.", False)
+    c = command("backup", cmd_backup, "Back up a local project, at each stopping point and on request: the whole git "
+                                      "history as one checked bundle <prefix>_<time>_<commit>.bundle in "
+                                      "ppp-sicherungen/<prefix>/ beside the project, created by this command (backupFolder "
+                                      "of ppp settings instead, when set); only without uncommitted changes, none when "
+                                      "nothing is new; the newest 10 stay. A project shared with the team (ppp team share) "
+                                      "backs up into the team folder instead, under the person's name.", False)
     c.add_argument("--list", action="store_true", help="list the backups with time, size and commit instead")
 
     c = sub.add_parser("projects", help="List the ppp projects of this computer (~/.ppp/projects.json).",
@@ -1387,6 +1437,12 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
                    help="the user confirmed the sharing on a card: the code its CONFIRM FIRST line names")
 
+    c = command("move", cmd_move, "Move the project with its whole history and its local files into another folder, "
+                                  "e.g. back into OneDrive: only without uncommitted changes; material already in the "
+                                  "target stays where it is, outside git; the old folder is renamed to "
+                                  "<name>.verschoben-<date>, the register follows.", False)
+    c.add_argument("target", help="the new project folder: new, empty, or holding only the user's material")
+
     c = sub.add_parser("restore", help="Restore a backup into a new folder; never overwrites.",
                        description="Clone a backup bundle, or the newest one in a folder, into a new folder, remove the "
                                    "remote that points to the bundle and create exchange/. Never overwrites a project; "
@@ -1400,14 +1456,15 @@ def build_parser() -> argparse.ArgumentParser:
                        description="Remove the agent copy of ppp before 0.2.0 (~/.copilot/agents/ppp.agent.md), which hides "
                                    "the agent of the plugin, keep the Python and the tool call in ~/.ppp, show the "
                                    "installation entries for VS Code and Claude Code, and check what ppp needs on this "
-                                   "computer: Python, git, pac, and for single commands Playwright with Edge and ffmpeg "
-                                   "(ppp walk), python-docx and Word (ppp guide) and the packages of bi-design. Exit code 1 "
-                                   "when Python or git is missing.", epilog=EPILOG)
+                                   "computer: Python, git and its identity, pac, and for single commands Playwright with "
+                                   "Edge and ffmpeg (ppp walk), python-docx and Word (ppp guide) and the packages of "
+                                   "bi-design. Exit code 1 when Python or git is missing.", epilog=EPILOG)
     mode = c.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="only check, change nothing")
     mode.add_argument("--install", action="store_true",
                       help="install the missing Python packages with pip (with --user outside a virtual environment) and "
-                           "the ffmpeg of Playwright, then check again; programs such as git, pac, Edge and Word not")
+                           "the ffmpeg of Playwright, then check again; programs such as git, pac, Edge and Word not, nor the "
+                           "Git identity")
     mode.add_argument("--vscode", action="store_true",
                       help="set up VS Code for ppp without a profile import: GPT-6.2 Sol, thinking level high, the "
                            "context of 272K and the marketplace in the settings of the Copilot runtime "
@@ -1431,8 +1488,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--language", default="", help="language of chat and cards, e.g. de or en")
     c.add_argument("--guidance", default="", help="beginner, standard or experienced")
     c.add_argument("--sessions", default="", help="folder of the clone of the private sessions repository (ppp sessions)")
-    c.add_argument("--backup", default="", help="backup folder for local projects, outside this computer's disk "
-                                                "(OneDrive, a network drive); one subfolder per prefix (ppp backup)")
+    c.add_argument("--backup", default="", help="backup folder for local projects instead of ppp-sicherungen beside "
+                                                "the projects (the default, created by ppp backup); one subfolder per "
+                                                "prefix; default removes the setting")
     c.add_argument("--team", default="", help="team folder: a synced folder the team shares, e.g. a SharePoint library; an "
                                               "empty one gets the layout (projects/, knowledge/, material/). Needs --person")
     c.add_argument("--person", default="", help="your name in the team folder: it names your file and your backups there")
@@ -1471,6 +1529,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = command("archive", cmd_archive, "Move a finished package to changes/archive/ (all tasks must be checked).", False)
     c.add_argument("package", help="package number (e.g. 003) or folder name")
+
+    c = command("checkpoint", cmd_checkpoint, "The stopping point (KERNREGELN): at the end of clarification, planning or a "
+                                              "package, at the one of mode quick and after a break. Notes uncommitted and "
+                                              "unpushed work, backs up a local project, and says whether a card comes (mode "
+                                              "small runs to the first package in one chat), with what, and the start prompt "
+                                              "of a new chat with the project folder. Exit 1 only when the backup failed.", False)
+    c.add_argument("--after", choices=("clarify", "plan", "package"), default=None, help="what was reached (not in mode quick)")
+    c.add_argument("--pause", action="store_true", help="the user is back after a break of hours or days")
+
+    c = command("keep", cmd_keep, "Keep the user's own entries where they are, after a card (LEITPLANKEN L-6): one git "
+                                  "tracks goes into extraEntries of project.json, one outside git into .gitignore, so no "
+                                  "commit takes it and ppp backup does not wait for it; ppp check names them no more.", False)
+    c.add_argument("paths", nargs="+", metavar="PATH", help="paths relative to the project, such as Vorlagen or components/notes")
 
     c = command("tidy", cmd_tidy, "Tidy exchange/ after a package: the imported package with its report to exchange/archive/, "
                                   "the other packages and the older exports of each solution deleted, other files listed.", False)

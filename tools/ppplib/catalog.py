@@ -55,8 +55,8 @@ def problems(config: dict) -> list[str]:
 def check(root: Path, config: dict, rep: Report) -> None:
     for item in config.get("proven") or []:
         if isinstance(item, dict) and not _path_error(item.get("path")) and not (root / item["path"]).exists():
-            rep.error(f"S project.json: proven names {item['path']}, which does not exist; correct the path or remove "
-                      "the entry")
+            rep.warn(f"S project.json: proven names {item['path']}, which does not exist; correct the path or remove "
+                     "the entry")
 
 
 def entries(config: dict) -> list[dict]:

@@ -18,7 +18,7 @@
 ## Scaffolds and placeholders
 - A new instant flow cannot be saved with the trigger alone; add a temporary `Compose`. [B]
 - Connector metadata (dataset and table IDs, operation schema, paths of header and body parameters) comes from a placeholder action the designer saved, plus a fresh export. An empty body `{}` disappears on export and proves nothing; use a non-empty dummy body. [B]
-- Placeholder flows stay off and write no data. [B]
+- A placeholder flow with an automatic trigger (a new item, a schedule) stays off and writes no data; one with a manual trigger may stay on, it runs only when started. [B]
 - Child-flow bindings (`host.workflowReferenceName`) are never written by hand. One designer-saved "Run a Child Flow" per child flow is enough as template for every parent flow in the same solution: copy it, replace only `inputs.body`, keep the reference, set `retryPolicy` none. New child flows: let the user add a placeholder call in the same flow (card), then take it from the export. Tell call kinds apart by the body keys (`number`, `text`, `text_1` …) [B] (PA-20261009-MAC-01).
 
 ## Update item

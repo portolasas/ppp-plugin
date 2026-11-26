@@ -1,6 +1,6 @@
-"""The move into an environment of role test (entwurf/ERWEITERUNGEN.md, C; stage 1b): the fresh export of the main
-solution from the project's environment, with the same version, imported into a move target with a settings file built
-from environments/<target>.json. Always after a card; never from the target back into the project.
+"""The move into a second environment, of role test or production (entwurf/ERWEITERUNGEN.md, C; stage 1b; LEITPLANKEN
+L-4): the fresh export of the main solution from the project's environment, with the same version, imported into a move
+target with a settings file built from environments/<target>.json. Always after a card; never from the target back into the project.
 
 What a move leaves (ERWEITERUNGEN C.4): in exchange/tenant/<target>/<Main>/ the export that moved (source_<v>.zip), the
 backup of the target before it (before_<v>.zip) and the settings file (settings_<v>.json); in imports.jsonl an entry of
@@ -75,24 +75,26 @@ def _address(url) -> str:
     return str(url or "").strip().rstrip("/").lower()
 
 
-def _production_at(root: Path, url: str) -> str | None:
-    """The alias of a file in environments/ that names this address with the role production, else None: whatever alias
-    a move target has, ppp never moves into an environment that the project knows as production."""
+def _read_only_at(root: Path, url: str, skip: str = "") -> str | None:
+    """The alias of a file in environments/ that names this address with imports never, else None: whatever alias a move
+    target has, ppp moves nothing into an environment the user made read only (LEITPLANKEN L-4)."""
     for path in sorted((root / "environments").glob("*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and data.get("role") == "production" and _address(data.get("environmentUrl")) == _address(url):
+        if (isinstance(data, dict) and path.stem != skip and tenant.imports_of(data) == "never"
+                and _address(data.get("environmentUrl")) == _address(url)):
             return path.stem
     return None
 
 
-def _never_production(root: Path, url: str, name: str) -> None:
-    other = _production_at(root, url)
+def _never_read_only(root: Path, url: str, name: str, skip: str = "") -> None:
+    other = _read_only_at(root, url, skip)
     if other:
-        raise ToolError(f"environments/{other}.json names the address of {name} with the role production: ppp never moves there; "
-                        "a move target is an environment of role test.")
+        raise ToolError(f"environments/{other}.json names the address of {name} and says imports never: ppp only reads there. "
+                        f"When the user wants the move: after a card, set imports to card in that file, or remove it when it is "
+                        "an older file of the same environment.")
 
 
 def _values_in(package: Path) -> set[str]:
@@ -106,13 +108,16 @@ def _values_in(package: Path) -> set[str]:
 
 
 # ------------------------------------------------------------------ ppp connect --target
-def connect_target(root: Path, name: str, in_use: bool | None) -> list[str]:
-    """ppp connect "<Name>" --role test --target [--in-use yes|no] (ERWEITERUNGEN C.1): find the environment by its
-    display name and write only environments/<target>.json (name, environmentUrl, role test, inUse; other fields stay);
-    project.json keeps its environment and confirmImport. Returns the lines: Connected as move target, the solutions of
-    the project there, the publisher line (publisher.connect_lines), the connections per connector, Next. Refused: a file
-    of this alias with the role production or with another address (its bindings and values belong to that environment),
-    and any file in environments/ that names this address with the role production."""
+def connect_target(root: Path, name: str, in_use: bool | None, role: str = "test", imports: str | None = None) -> list[str]:
+    """ppp connect "<Name>" --role test|production --target [--in-use yes|no] [--imports card|auto|never]
+    (ERWEITERUNGEN C.1, LEITPLANKEN L-4): find the environment by its display name and write only
+    environments/<target>.json (name, environmentUrl, role, inUse, imports when given; other fields stay); project.json
+    keeps its environment and confirmImport. Returns the lines: Connected as move target, the solutions of the project
+    there, the publisher line (publisher.connect_lines), the connections per connector, Next. Refused: a file of this
+    alias with imports never, unless --imports changes it, or with another address (its bindings and values belong to
+    that environment), and any other file in environments/ that names this address with imports never."""
+    if imports is not None and imports not in tenant.IMPORTS:
+        raise ToolError(f"--imports must be one of {', '.join(tenant.IMPORTS)}")
     own = _project_env(root)       # a move needs the project's environment: its export is what moves
     found = tenant.find_environment(name)
     alias = structure.slug(found["name"])
@@ -121,20 +126,22 @@ def connect_target(root: Path, name: str, in_use: bool | None) -> list[str]:
     file = root / "environments" / f"{alias}.json"
     old = json.loads(file.read_text(encoding="utf-8-sig")) if file.is_file() else {}
     old = old if isinstance(old, dict) else {}
-    if old.get("role") == "production":
-        raise ToolError(f"environments/{alias}.json has the role production: ppp never moves there; a move target is an environment "
-                        "of role test.")
+    if old and imports is None and tenant.imports_of(old) == "never":
+        raise ToolError(f"environments/{alias}.json says imports never: ppp only reads there. When the user wants the move: "
+                        f"after a card, {tenant.imports_command({**old, 'alias': alias, 'name': found['name'], 'role': role})}.")
     if old.get("environmentUrl") and _address(old["environmentUrl"]) != _address(found["url"]):
         raise ToolError(f"environments/{alias}.json names another address than {found['name']} has now: its bindings and values belong "
                         "to that environment and must be set anew. Check the file, or remove it, then ppp connect --target again.")
-    _never_production(root, found["url"], found["name"])
-    data = {"name": found["name"], "environmentUrl": found["url"], "role": "test", "type": found.get("type") or "",
+    _never_read_only(root, found["url"], found["name"], skip=alias)
+    data = {"name": found["name"], "environmentUrl": found["url"], "role": role, "type": found.get("type") or "",
             "inUse": bool(old.get("inUse", False)) if in_use is None else in_use,
-            **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "type", "inUse")}}
+            **({"imports": imports} if imports else {}),
+            **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "type", "inUse",
+                                                         *(("imports",) if imports else ()))}}
     before = file.read_bytes() if file.is_file() else None
     importlog.write_json(file, data)
     try:        # a read that fails leaves the file as it was, not half new (review 14.11.)
-        return _target_lines(root, own, found, alias)
+        return _target_lines(root, own, found, alias, role)
     except BaseException:
         if before is None:
             file.unlink(missing_ok=True)
@@ -143,19 +150,23 @@ def connect_target(root: Path, name: str, in_use: bool | None) -> list[str]:
         raise
 
 
-def _target_lines(root: Path, own: dict, found: dict, alias: str) -> list[str]:
+def _target_lines(root: Path, own: dict, found: dict, alias: str, role: str = "test") -> list[str]:
     from . import publisher
     # the type as pac env list gives it, a number: which number is production is not known yet (TEST_PAC, J1); the user
     # sees it on the cards of the move (review 14.11.)
-    lines = [f"Connected as move target {found['name']}: environments/{alias}.json with its address, role test, type "
-             f"{found.get('type') or '?'} in pac env list (check that it is no production environment); project.json keeps "
-             f"{own['alias']}."]
+    env = tenant.environment(root, alias)
+    mode = tenant.imports_of(env)
+    lines = [f"Connected as move target {found['name']}: environments/{alias}.json with its address, role {role}, type "
+             f"{found.get('type') or '?'} in pac env list (the number does not tell test from production), imports {mode}; "
+             f"project.json keeps {own['alias']}."]
+    if mode != ("card" if role in ("test", "production") else "auto"):
+        lines.append(f"imports {mode} differs from the default for role {role}: record the user's choice with ppp new decision "
+                     "(LEITPLANKEN L-3).")
     online = tenant.solutions(found["url"])
     for s in load_config(root).get("solutions") or []:
         there = online.get(str(s.get("uniqueName", "")).lower())
         lines.append(f"  {s.get('uniqueName')} ({s.get('role')}): " + (f"online {there['version']}" + (", managed" if there["managed"] else "")
                                                                     if there else "not in this environment yet"))
-    env = tenant.environment(root, alias)
     lines += publisher.connect_lines(root, env)
     wanted = sorted({c for c in _committed_connectors(root, _main(root)).values() if c})
     if wanted:
@@ -171,16 +182,15 @@ def _target_lines(root: Path, own: dict, found: dict, alias: str) -> list[str]:
 
 # ------------------------------------------------------------------ ppp import --environment
 def _target(root: Path, alias: str) -> tuple[dict, dict]:
-    """C.2 point 1: the target and the project's environment; the target of role test, never the project's environment,
-    and never an address that a file in environments/ names with the role production."""
+    """C.2 point 1: the target and the project's environment; a target of role test or production, never the project's
+    environment, and never one the user made read only (imports never), nor an address another file names so."""
     env = tenant.environment(root, alias)
     own = _project_env(root)
     if env["own"] or _address(env["url"]) == _address(own["url"]):
         raise ToolError(f"{alias} is the project's environment: ppp import without --environment imports there.")
     connected.need_role(env)
-    if env["role"] != "test":
-        raise ToolError(f"{alias} has the role {env['role']}: a move goes to an environment of role test only.")
-    _never_production(root, env["url"], env["name"])
+    tenant.refuse_read_only(env, "ppp moves nothing there")
+    _never_read_only(root, env["url"], env["name"], skip=alias)
     return env, own
 
 
@@ -250,14 +260,13 @@ def raise_version(root: Path, alias: str, confirmed: bool) -> int:
     environment by itself. When the target has that version or a higher one, or it is used up there, this raises it
     above the highest of them with pac solution online-version, always after a card, and nothing else: the export into
     the project (ppp export --solution <main>) and the move follow, the move on its own card. pac test round 3, O1: pac
-    solution list and the export carry the version set. Never in an environment of role production."""
+    solution list and the export carry the version set. Never where the user chose imports never."""
     if load_config(root).get("mode") != "large":
         raise ToolError("--raise-version is for mode large: in the other modes ppp pack raises the version, and ppp import brings "
                         "it into the project's environment.")
     env, own = _target(root, alias)
     name = _main(root)
-    if own["role"] == "production":
-        raise ToolError(f"{own['alias']} has the role production: ppp raises no version there.")
+    tenant.refuse_read_only(own, "ppp raises no version there")
     last = next((e for e in reversed(importlog.entries(root)) if e.get("kind") == "move" and importlog.of(e, name, env["alias"])), None)
     if last and last["status"] == "started":
         raise ToolError(f"A move into {env['alias']} is under way: ppp import --environment {env['alias']} waits for it first.")
@@ -414,7 +423,8 @@ def move(root: Path, alias: str, confirmed: bool, accept_drift: bool, with_apps:
                         f"{s}: no value in {_file(env)}: the default applies, or the value {env['alias']} has already" for s in unset])
         # the run with --confirmed exports anew: its SHA-256 stands in the entry, the card names the content as committed
         card = (f"CONFIRM FIRST (a move into {env['alias']}, always on a card): show a tenant-step card with the source {own['alias']} "
-              f"({name} {version}, its export as committed), the target {env['name']} (role test, type "
+              f"({name} {version}, its export as committed), the target {env['name']} (role {env['role']}"
+              + (", in productive use" if env["inUse"] else "") + ", type "
               f"{env['data'].get('type') or 'unknown: ppp connect --target reads it'} in pac env list; online there: "
               f"{there['version'] if there else 'nothing yet'}), {len(parts['flows'])} flows, apps: {', '.join(parts['apps']) or 'none'}, "
               f"the connection references ({'; '.join(shown_refs) or 'none'}), the environment variables "

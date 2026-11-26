@@ -33,7 +33,7 @@ Done when `ppp export --solution <Name>` reports a commit. A creation brought no
 Status: the empty package comes from the plugin's template, not from the head of an export of the same environment; an empty solution with a new publisher is observed in a test environment [B], the template itself is [O] until the first `--create` runs there. A new publisher in the default environment is [O] and stays a card. Whether the server refuses a second publisher with the same option value prefix is [O]; ppp only warns.
 
 ## Members of the transfer solution
-Mode large, role `transfer` in `project.json`, the transfer solution online and unmanaged. `ppp members` lists the members; `ppp members <Name> …` adds flows, environment variables and connection references of the main solution, each at its ID, without a card: only membership changes, no content. Components sit in two solutions at once [B].
+Mode large, role `transfer` in `project.json`, the transfer solution online and unmanaged. `ppp members` lists the members; `ppp members <Name> …` adds flows, environment variables and connection references of the main solution, each at its ID, without a card in any role: only membership changes, no content (`imports never` stops it). Components sit in two solutions at once [B].
 
 1. The names come from the committed `solution/<Main>/`: a flow by its name, a variable by its schema name, a reference by its logical name, regardless of case. If the main solution is not exported yet or has uncommitted changes, `ppp export --solution <Main>` first.
 2. A flow brings the connection references and environment variables it uses; the line names them `(with <Flow>)`. Name the other components of the package too.
@@ -53,7 +53,7 @@ Refusals that need you:
 - `No component named …`: the line lists candidates; pick from them. `names <n> components`: give the full name.
 - `<Name> is a <kind>` (an app, a table, a role): ppp adds flows, variables and references only; the rest goes on a card.
 - `The flow … is not in …`, a flow that uses a reference or variable the main solution lacks, a component with other than one row in the environment: nothing is added; report it to the user.
-- `<Transfer> is managed`, `role production: ppp reads there only`: ppp does not add; card.
+- `<Transfer> is managed`, `… says imports never`: ppp does not add; card.
 
 Done when `ppp members` lists every component of the package and `ppp export` reported a commit or "Same content as the last commit."
 

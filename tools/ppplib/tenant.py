@@ -225,8 +225,8 @@ def environment(root: Path, alias: str | None = None) -> dict:
         raise ToolError(f"{alias!r} is not the alias of an environment: the name of a file in environments/ without .json, "
                         "in lower case letters, digits and hyphens.")
     elif not (root / "environments" / f"{alias}.json").is_file():
-        raise ToolError(f"environments/{alias}.json does not exist: ppp connect \"<Name>\" --role test --target writes the file of "
-                        "a move target.")
+        raise ToolError(f"environments/{alias}.json does not exist: ppp connect \"<Name>\" --role test|production --target writes "
+                        "the file of a move target.")
     path = root / "environments" / f"{alias}.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -238,7 +238,43 @@ def environment(root: Path, alias: str | None = None) -> dict:
     if not url:
         raise ToolError(f"environments/{alias}.json has no environmentUrl yet: run ppp connect.")
     return {"alias": alias, "name": data.get("name") or alias, "url": url, "role": data.get("role"), "inUse": bool(data.get("inUse")),
-            "confirmImport": config.get("confirmImport", True), "data": data, "path": path, "own": alias == own}
+            "confirmImport": config.get("confirmImport", True), "imports": data.get("imports"), "data": data, "path": path,
+            "own": alias == own}
+
+
+# What ppp may do in an environment, chosen by the user; the role only says what the environment is for (user, 26.11.,
+# LEITPLANKEN L-4: the pilot honestly named Citizen Developments production and was locked out).
+IMPORTS = ("card", "auto", "never")
+PAC_DIRECT = ("deny", "ask", "allow")   # project.json pacDirect, the same in hooks/ppp_hook.py (which imports no ppplib)
+
+
+def imports_of(env: dict) -> str:
+    """card: a card before each import (the default for the roles test and production); auto: a card only where the
+    import itself asks (first import, drift, a new solution), not for confirmImport or inUse; never: ppp only reads
+    there. A value ppp does not know counts as never, so a typo never opens an environment (review 26.11.);
+    ppp check names it."""
+    value = env.get("imports")
+    if value in IMPORTS:
+        return value
+    if value is not None:
+        return "never"
+    return "card" if env.get("role") in ("test", "production") else "auto"
+
+
+def imports_command(env: dict, value: str = "card") -> str:
+    """The command that sets imports for this environment: the project's own, or a move target (review 26.11.: the advice
+    ppp connect "<Name>" --imports card made the target the project's environment)."""
+    if env.get("own"):
+        return f"ppp connect --imports {value}"
+    return f'ppp connect "{env.get("name") or env["alias"]}" --role {env.get("role") or "test"} --target --imports {value}'
+
+
+def refuse_read_only(env: dict, what: str = "ppp import does not import there") -> None:
+    if imports_of(env) == "never":
+        said = env.get("imports")
+        why = "imports never" if said == "never" else f"imports {said!r}, which ppp reads as never (card, auto or never)"
+        raise ToolError(f"environments/{env['alias']}.json says {why}: ppp only reads there, so {what}. When the user wants "
+                        f"ppp to import there: after a card, {imports_command(env)}.")
 
 
 # ------------------------------------------------------------------ readers: JSON

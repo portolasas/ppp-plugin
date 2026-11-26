@@ -9,6 +9,8 @@ came to an end (an import's duration stands in imports.jsonl).
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import tempfile
@@ -28,8 +30,10 @@ FIRST_IMPORT = "first import by ppp from this project into this environment"
 
 # What an environment is for. pac does not say it: EnvironmentIdentifier.Type is the same number for every environment
 # (pac test, re-run of round 1, 2026-11-13, J), so the role is given once on the first ppp connect.
-ROLES_EXPLAINED = ("development (the work is built and imported here), test (a package moves here for the user test; "
-                   "ppp imports after a card) or production (ppp only reads; an import goes the governance way)")
+ROLES_EXPLAINED = ("development (the work is built and imported here), test (a package moves here for the user test) or "
+                   "production (the solution is used there); the role says what the environment is for, not what ppp may do: "
+                   "--imports card (a card before each import, the default for test and production), auto or never (ppp only "
+                   "reads) is the user's choice (LEITPLANKEN L-4)")
 
 
 def new_version_step(root: Path, name: str, alias: str, *versions: str, target: str = "<target>") -> str:
@@ -84,9 +88,14 @@ def backup_folder(root: Path, env: dict, name: str) -> Path:
 
 
 def _card(env: dict) -> str:
-    if env.get("role") == "test":       # the role promises it (ROLES_EXPLAINED), whatever confirmImport says
-        return "always (role test)"
-    return "always" if env["confirmImport"] or env["inUse"] else f"only on a deviation in the tenant and on the {FIRST_IMPORT}"
+    mode = tenant.imports_of(env)
+    if mode == "never":
+        return "no import at all (imports never, ppp only reads)"
+    if mode == "card":
+        return "always" + (f" (role {env['role']})" if env.get("role") in ("test", "production") and not env.get("imports") else " (imports card)")
+    if env.get("imports") != "auto" and (env["confirmImport"] or env["inUse"]):
+        return "always"
+    return f"only on a deviation in the tenant and on the {FIRST_IMPORT}"
 
 
 # ------------------------------------------------------------------ the start of an import
@@ -111,7 +120,7 @@ def need_role(env: dict) -> None:
 
 # ------------------------------------------------------------------ ppp connect
 def connect(root: Path, name: str | None = None, role: str | None = None, in_use: bool | None = None,
-            confirm: bool | None = None, off: bool = False) -> list[str]:
+            confirm: bool | None = None, off: bool = False, imports: str | None = None) -> list[str]:
     """Connect the project to an environment by its display name, or refresh the connection it has: find the
     environment in the tenant, write its address, role and use into environments/<alias>.json and the alias into
     project.json, and say which solutions of the project are online (VERBUNDEN VB-2, VB-3, VB-11). The role comes from
@@ -150,6 +159,8 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
                         f"{ROLES_EXPLAINED}. Example: ppp connect \"{found['name']}\" --role development.")
     if role not in structure.ENVIRONMENT_ROLES:
         raise ToolError(f"role must be one of {', '.join(structure.ENVIRONMENT_ROLES)}")
+    if imports is not None and imports not in tenant.IMPORTS:
+        raise ToolError(f"--imports must be one of {', '.join(tenant.IMPORTS)}")
     if online is None:  # a named environment or one the project is connected to: the role is asked before the tenant
         online = tenant.solutions(found["url"])
     renamed = []    # a display name the user gave (ppp init --mode quick --solution) becomes the unique name (SM-2)
@@ -161,7 +172,8 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
             renamed.append(f"{given} -> {hit['name']}")
     data = {"name": found["name"], "environmentUrl": found["url"], "role": role,
             "inUse": bool(old.get("inUse", False)) if in_use is None else in_use,
-            **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "inUse")}}
+            **({"imports": imports} if imports else {}),
+            **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "inUse", *(("imports",) if imports else ()))}}
     importlog.write_json(file, data)
     confirm = config.get("confirmImport", True) if confirm is None else confirm
     new = {}
@@ -173,7 +185,7 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
     new.setdefault("environment", alias)
     new.setdefault("confirmImport", confirm)
     importlog.write_json(path, new)
-    env = {"confirmImport": confirm, "inUse": data["inUse"], "role": role}
+    env = {"confirmImport": confirm, "inUse": data["inUse"], "role": role, "imports": data.get("imports")}
     lines = [f"Connected to {found['name']}: environments/{alias}.json with its address, role {role}, "
              + ("in productive use" if data["inUse"] else "not in productive use") + f"; card before each import: {_card(env)}.",
              importlog.usual_line(root, alias)]
@@ -183,10 +195,48 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
         there = online.get(str(s.get("uniqueName", "")).lower())
         lines.append(f"  {s.get('uniqueName')} ({s.get('role')}): " + (f"online {there['version']}" + (", managed" if there["managed"] else "")
                                                                     if there else "not in this environment yet"))
-    if role == "production":
-        lines.append("Role production: ppp reads there; ppp import does not import, production goes the governance way.")
+    default = "card" if role in ("test", "production") else "auto"
+    if data.get("imports") and data["imports"] != default:
+        lines.append(f"imports {data['imports']} differs from the default for role {role} ({default}): record the user's "
+                     "choice with ppp new decision (LEITPLANKEN L-3).")
+    elif role == "production" and not data.get("imports"):
+        lines.append("Role production: ppp exports and imports there like anywhere, with a card before each import. The user "
+                     "decides: --imports auto drops that card, --imports never makes ppp only read there; record the "
+                     "decision in decisions/ (LEITPLANKEN L-3, L-4).")
     lines.append(f"Commit project.json and environments/{alias}.json.")
     return lines
+
+
+def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) -> list[str]:
+    """ppp connect --pac-direct deny|ask|allow [--confirmed CODE] (LEITPLANKEN L-5): the user's choice for pac calls
+    against the tenant outside the ppp commands, which the hook stops by default. ask and allow only with the code of
+    their card, so the refusal of the hook is no way for the agent to unlock itself (review 26.11.); deny removes the
+    field and needs none."""
+    if value not in tenant.PAC_DIRECT:
+        raise ToolError(f"--pac-direct must be one of {', '.join(tenant.PAC_DIRECT)}")
+    path = root / "project.json"
+    config = json.loads(path.read_text(encoding="utf-8-sig"))
+    if value != "deny":
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = cards.confirm("CONFIRM FIRST (pac against the tenant outside the ppp commands): show a decision card: "
+                               f"pacDirect {value} lets {'the editor ask before each' if value == 'ask' else 'each run'} "
+                               "direct pac call against the tenant (export, import, delete, settings), without the checks of "
+                               "ppp export and ppp import (the right solution, no drift, a backup first); the answers "
+                               f"\"pacDirect {value}\" and \"Keep the guard\". After \"pacDirect {value}\": "
+                               f"{cards.ASK}.", confirmed, [value, config.get("pacDirect", "deny")])
+        if not ok:
+            return out.getvalue().rstrip("\n").splitlines()
+    config = {k: v for k, v in config.items() if k != "pacDirect"}
+    if value != "deny":
+        config["pacDirect"] = value
+    importlog.write_json(path, config)
+    effect = {"deny": "the hook stops pac calls against the tenant outside the ppp commands (the default)",
+              "ask": "the editor asks before each pac call against the tenant outside the ppp commands",
+              "allow": "pac calls against the tenant run directly, without the checks of the ppp commands"}[value]
+    return [f"pacDirect {value}: {effect}.",
+            "Record the user's choice with ppp new decision" + (" when it is not the default" if value == "deny" else "")
+            + ", then commit project.json."]
 
 
 # ------------------------------------------------------------------ ppp export
@@ -353,9 +403,7 @@ def import_package(root: Path, package: str | None = None, confirmed: bool = Fal
     called = datetime.now().isoformat(timespec="seconds")      # the whole call counts, checks and backup included
     env = tenant.environment(root)
     need_role(env)
-    if env["role"] == "production":
-        raise ToolError(f"{env['alias']} has the role production: ppp import does not import there. Production goes the "
-                        "governance way (ANFORDERUNGEN T8).")
+    tenant.refuse_read_only(env)
     name = package_solution(load_config(root))
     if not name:
         raise ToolError("project.json names no solution to pack.")
@@ -429,9 +477,11 @@ def import_package(root: Path, package: str | None = None, confirmed: bool = Fal
               "then pack again; or import anyway (--accept-drift). ppp export never replaces uncommitted work.")
         return 1
     first = importlog.never_imported(root, name, env["alias"])
-    reasons = [text for needed, text in ((env["confirmImport"], "this project asks before each import"),
-                                         (env["inUse"], "the solution is in productive use there"),
-                                         (env["role"] == "test", "the environment has the role test"),
+    mode, chosen = tenant.imports_of(env), env.get("imports")
+    reasons = [text for needed, text in ((env["confirmImport"] and chosen != "auto", "this project asks before each import"),
+                                         (env["inUse"] and chosen != "auto", "the solution is in productive use there"),
+                                         (mode == "card", f"the environment has the role {env['role']}" if not chosen
+                                          else "imports card: a card before each import"),
                                          (first, FIRST_IMPORT),
                                          (not online and not first, "the solution is not in this environment"),
                                          (bool(drift), "the tenant differs and the import overwrites it")) if needed]
@@ -641,8 +691,7 @@ def restore(root: Path, backup: str | None = None, confirmed: bool = False, with
     called = datetime.now().isoformat(timespec="seconds")
     env = tenant.environment(root)
     need_role(env)
-    if env["role"] == "production":
-        raise ToolError(f"{env['alias']} has the role production: ppp import does not import there.")
+    tenant.refuse_read_only(env, "ppp import --restore does not import there")
     name = package_solution(load_config(root))
     if not name:
         raise ToolError("project.json names no solution to pack.")
@@ -712,7 +761,7 @@ def status(root: Path, log: bool = False, values: bool = False, write: bool = Fa
     config = load_config(root)
     online = tenant.solutions(env["url"])
     print(f"Tenant {env['alias']}, role {env['role'] or 'not set yet (ppp connect --role)'}"
-          + (", in productive use" if env["inUse"] else ""))
+          + (", in productive use" if env["inUse"] else "") + f", imports {tenant.imports_of(env)}")
     print(importlog.usual_line(root, env["alias"]))
     deviations = 0
     for s in config.get("solutions") or []:

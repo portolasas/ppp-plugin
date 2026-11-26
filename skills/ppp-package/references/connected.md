@@ -1,6 +1,6 @@
 # Connected project: ppp exports and imports
 
-A project is **connected** when `project.json` names an `environment`: `ppp` then exports, imports and reads the result via pac. Status per statement: [solutions.md](solutions.md). Drift, a failed import, pac failing, a restore: [connected-trouble.md](connected-trouble.md). Creating a solution and the members of the transfer solution: [connected-create.md](connected-create.md). The move into a test environment: [connected-move.md](connected-move.md).
+A project is **connected** when `project.json` names an `environment`: `ppp` then exports, imports and reads the result via pac. Status per statement: [solutions.md](solutions.md). Drift, a failed import, pac failing, a restore: [connected-trouble.md](connected-trouble.md). A new solution, the transfer solution's members: [connected-create.md](connected-create.md). A move: [connected-move.md](connected-move.md).
 
 ## What changes in the package cycle
 `ppp export` replaces the user's export at the start of every package, after the scaffold of step 2 and after step 6 (the tenant's state becomes the next base). `ppp import` replaces the import of step 6; a card if it asks.
@@ -35,20 +35,20 @@ Done when `ppp export` after `IMPORTED` reports "Same content as the last commit
 Before each import the tenant's state is saved as `exchange/tenant/<Name>/before_<version>.zip` until the next import (`imports.jsonl` logs imports). `ppp tidy` leaves `exchange/tenant/` alone. Back: "Restore" in [connected-trouble.md](connected-trouble.md).
 
 ## Reading the tenant
-`ppp tenant`, `ppp connect` show "Usual here: export about …, import about … (a whole ppp import up to IMPORTED, checks and backup included)"; `ppp tenant` also shows versions against the project, flows that are off, connection references without or with a broken connection. `--log` adds the last import's record, `--values` variable values (on request), `--write` saves bindings and switches in `environments/<alias>.json`.
+`ppp tenant`, `ppp connect` show "Usual here: export about …, import about … (a whole ppp import up to IMPORTED, checks and backup included)"; `ppp tenant` also shows versions against the project, flows that are off, references without or with a broken connection. `--log` adds the last import's record, `--values` variable values (on request), `--write` saves bindings and switches in `environments/<alias>.json`.
 
 `ppp runs [<flow>] [--hours <n>] [--failed]` lists the runs of the project's flows: start (UTC), status, and code and error text of a failed run [B]. Read it before a card asks for a run's status or error; a run shows up 3 to 5 minutes after its start. It knows the run, not its actions: a run that ended `Succeeded` with a wrong result had its failure handled by a Catch, and what an action took and returned is in the run export (card).
 
 ## Setting the connection
-- `ppp connect "<environment name>" --role <development|test|production> --in-use <yes|no> --confirm-import <yes|no>` finds the environment by its exact display name (similar names are suggested), writes its address into `environments/<alias>.json`; without a name it refreshes. `--off`: offline. It also prints a line on the publisher of the settings (as in the settings, missing, differing): [connected-create.md](connected-create.md), "Create a solution".
-- An environment of role `test` is the target of a move: `ppp connect "<name>" --role test --target` connects a second one and leaves `project.json` as it is: [connected-move.md](connected-move.md).
-- pac does not name an environment's role: the first `ppp connect` needs `--role`, then the role in `environments/<alias>.json` counts. Without a role `ppp connect` and `ppp import` refuse and explain the roles.
-- The default environment is the standard; working in an own development environment is the user's free choice.
-- `--confirm-import yes` asks for a card before every import, `no` only on drift and on the first import of ppp from this project into the environment (also if the solution is there already); `--in-use yes` and role `test` keep it before every import.
-- Address and IDs of an environment stay in `environments/`, out of lessons, skills, chat.
+- `ppp connect "<environment name>" --role <development|test|production> --in-use <yes|no> --confirm-import <yes|no> --imports <card|auto|never>` finds the environment by its exact display name (similar names are suggested) and writes its address into `environments/<alias>.json`; without a name it refreshes; `--off`: offline. Its line on the publisher: [connected-create.md](connected-create.md), "Create a solution".
+- An environment of role `test` or `production` can be the target of a move: `ppp connect "<name>" --role <test|production> --target` connects a second one and leaves `project.json` as it is: [connected-move.md](connected-move.md).
+- pac does not name an environment's role: the first `ppp connect` needs `--role`, then the file's role counts.
+- The role says what an environment is for; `--imports` what ppp may do there, the user's choice: `card` (before every import; the default for test and production), `auto` (a card only on drift, the first import and a new solution) or `never` (ppp only reads). Working directly in a production environment such as Citizen Developments is the user's free choice. Against the default: name the risk once, set it, record it with `ppp new decision`, ask no more.
+- `--confirm-import yes` and `--in-use yes` add a card before every import, except with `imports auto`; `--confirm-import no`: only on drift and the first import.
+- Addresses and IDs stay in `environments/`, out of lessons, skills, chat.
 
 ## What stays with the user
 - Scaffolds (an empty first solution excepted: `ppp import --create` builds it after a card), removing members of the transfer solution (ppp adds them: `ppp members`), the cards after an import, switching flows, connections, "paste code", publishing an app, deleting.
-- Production: `ppp import` refuses it; governance way (ppp-golive).
+- A governance process of the company for production stays the user's to follow, when they want it (ppp-golive).
 
-The tenant is reached through `ppp connect`, `export`, `import`, `tenant`, `runs` and `members` only. Where hooks run, a direct call of `pac` is refused, also a command line that only quotes it (a commit message) where `pac` stands in the quoted text after `;`, `|`, `&`, `(` or at the start of a line: write the text with the file tool or rephrase it. The hook stops slips, not intent: it reads the command line only. What these do not offer goes to the user on a card.
+The tenant is reached through `ppp connect`, `export`, `import`, `tenant`, `runs` and `members`: with checks, backup and record. pac on files (`solution pack`, `unpack`, `create-settings`, `canvas pack`/`unpack`, `help`) is free. Where hooks run, pac against the tenant is refused, also in a command line that only quotes it after `;`, `|`, `&`, `(` or at a line start (a commit message): write such text with the file tool. `pacDirect` in `project.json` is the user's choice: `ask` (the host asks; autopilot refuses) or `allow`. The rest goes to the user on a card.

@@ -2,6 +2,16 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.3 (2026-11-26)
+- Leitplanken statt Sperren (LEITPLANKEN, Nutzer 26.11.): Grundsatz „ppp schützt, der Nutzer entscheidet“ in den Kernregeln; ppp check meldet Strukturvorlieben als Warnung, Fehler bleibt nur, was einen Schritt scheitern lässt; Kernregel: fix each ERROR first, tell the user each WARN, move or delete their files only after a card
+- Ablage: Sicherung eines lokalen Projekts automatisch neben dem Projekt in <Ordner aller Projekte>/ppp-sicherungen/<Präfix>/, an jedem Haltepunkt; ppp init lehnt den Ordner aller Projekte ab und rät zu einem Unterordner; Material im geöffneten Ordner bleibt außerhalb von git; Office-Sperrdateien halten ppp backup nicht auf
+- Neue Befehle: ppp move (Projekt samt Verlauf umziehen, nimmt Sicherungen und Einstellung mit; die alte Kopie weist ppp danach ab und nennt den neuen Ordner), ppp keep (eigene Einträge behalten, die ppp check meldet), ppp checkpoint (Haltepunkt: sichert, sagt ob eine Karte kommt, Startprompt mit Projektordner und ohne Beschränkungen)
+- Umgebungen: Rolle und Erlaubnis getrennt, Feld imports (card, auto, never; Vorgabe card bei test und production, ein unbekannter Wert gilt als never); production ohne Sperre, mit Karte vor jedem Import, auch für Umzug, Wiederherstellen, --create und Version heben; ppp connect --imports, auch mit --target
+- pac-Hook: lokale pac-Befehle sind frei; pacDirect deny, ask oder allow über ppp connect --pac-direct, ask und allow nur mit dem Code einer Karte; in Copilot nur für Terminal-Werkzeuge (matcher); ppp unpack ersetzt nie uncommittete Arbeit
+- Arbeitsweise: Modus small in einem Chat bis zum ersten Paket; Karten für Tenant-Schritte mit „Skip, later“; Aufnahme in zwei Kartenrunden mit höchstens sieben Feldern; Dateien für Menschen in fileLanguage (Vorgabe: die Chatsprache); die Regeln für dieses Projekt als erste Zeilen von ppp check und beim Sitzungsstart; GPT-6 Luna als Empfehlung statt Verbot; der Setup-Flow darf Stammdaten laden
+- ppp setup --check meldet eine fehlende Git-Identität mit den Befehlen dafür; ppp new und ppp archive lassen .gitkeep stehen
+- Entwicklung: tests/run.py lässt die Module parallel laufen, mit eigenem PPP_HOME je Prozess (rund 100 statt 285 s); tools/release.py startet die Suiten gleichzeitig, bi-deneb und bi-design nur bei einer Änderung seit dem letzten Release, und bricht ab, wenn sich das Repo während der Tests ändert
+
 ## 0.28.2 (2026-11-26)
 - Projekte und Schnellordner dürfen in OneDrive liegen (Nutzer, 26.11.): ppp check warnt nicht mehr bei einem Sync-Ordner, ppp settings --quick-home und der geöffnete Ordner im Modus quick nehmen OneDrive an; die Aufnahme arbeitet im geöffneten Ordner, der Sicherungsordner ist ein zweiter Ordner
 - Power BI: die Warnung P2 (PBIP in OneDrive, von Microsoft nicht unterstützt) bleibt, verlangt aber keinen Umzug mehr; der Nutzer entscheidet

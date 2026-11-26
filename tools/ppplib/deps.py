@@ -3,7 +3,8 @@
 ppp setup --check lists each part with ok or missing and what it serves; ppp setup --install installs the missing
 Python packages with pip into the Python that runs ppp (with --user outside a virtual environment, since group policies
 often block virtual environments) and the ffmpeg of Playwright. Programs (Python itself, git, pac, Edge, Word) ppp does
-not install: the report names where they come from. Nothing here signs in or changes a setting.
+not install: the report names where they come from; for the Git identity it names the two commands of git. Nothing here
+signs in or changes a setting.
 """
 from __future__ import annotations
 
@@ -134,6 +135,38 @@ def _requirements(path: Path) -> list[tuple[str, str, str]]:
     return out
 
 
+IDENTITY = {"user.name": "<Name>", "user.email": "<Email>"}
+
+
+def missing_identity(git: str, run=subprocess.run) -> list[str]:
+    """The keys of the Git identity that no configuration of this computer sets, global or of the system (LEITPLANKEN
+    P6: in the pilot 20 commits ran with an identity git made up from user and host name, and its warning). Includes
+    count: git config --global reads them only when asked. ppp only reads; name and address are the user's."""
+    missing = []
+    for key in IDENTITY:
+        for scope in ("--global", "--system"):
+            try:
+                proc = run([git, "config", scope, "--includes", "--get", key], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if proc.returncode == 0 and proc.stdout.strip():
+                break
+        else:
+            missing.append(key)
+    return missing
+
+
+def identity_part(git: str, run=subprocess.run) -> Part:
+    """Optional like pac or Edge: without it git still commits, under a made-up identity and with a warning."""
+    missing = missing_identity(git, run)
+    if not missing:
+        return Part("Git identity", "every commit", True, "user.name and user.email set")
+    commands = "; ".join(f'git config --global {key} "{IDENTITY[key]}"' for key in missing)
+    return Part("Git identity", "every commit", False,
+                f"{' and '.join(missing)} not set: git guesses them and warns on each commit; set once: {commands}")
+
+
 def parts() -> list[Part]:
     from . import agent, solution
     from .project import ToolError
@@ -157,6 +190,8 @@ def parts() -> list[Part]:
     found += vscode_parts()
     git = shutil.which("git")
     found.append(Part("git", "every project", bool(git), git or "install Git for Windows or the git of your system", True))
+    if git:
+        found.append(identity_part(git))
     try:
         pac = solution.pac()
         found.append(Part("pac", "ppp unpack, ppp pack", True, pac))

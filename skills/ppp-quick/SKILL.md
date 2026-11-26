@@ -15,7 +15,7 @@ In a quick folder start at the step `CHANGE.md` names: no request yet → step 2
 3. Ask only what the request lacks. Prefix, modules, storage, language of the handbook and guidance are never asked. The material decides the way:
    - (a) a solution export as ZIP;
    - (b) single parts: screen YAML for "paste code" or a report as PBIP;
-   - (c) connected: the user names environment and solution ("fetch it yourself"). Display name of the environment, solution, role of the environment (development, test, production) and "in productive use" stand on one card. With role production say at once that ppp only reads there.
+   - (c) connected: the user names environment and solution ("fetch it yourself"). Display name of the environment, solution, role of the environment (development, test, production) and "in productive use" stand on one card. With role production ppp imports there after a card before each import; `--imports never` makes it read only, `auto` drops the card, as the user chooses.
    A single flow JSON has no way into the tenant: ask for (a) or (c).
 4. `ppp init --mode quick --solution "<name>"`, connected with `--environment "<display name>" --role <role>`, for (b) with `--modules power-apps` or `power-bi`. A display name of the solution is fine: `ppp connect` turns it into the unique name. Without a folder argument init works in the opened folder when it is a quick folder (empty or only the material, in no git repository, not the home folder or Documents; OneDrive is fine), else it creates `<quickHome>/<solution>`; it moves the material to its place and derives a provisional prefix. Its output says where it worked.
 5. Connected: `ppp connect --in-use yes|no` (with `--project <folder>` for a folder created elsewhere). `AUTH`: a card, the user signs in (`pac auth create`) or the change runs offline (a).
@@ -34,7 +34,7 @@ Done when "Starting point" is filled and the user confirmed it.
 ## 3. Proposal
 1. Load the skill of the module. Fill the current change in `CHANGE.md`: request, confirmed edge cases and limits, critical scenarios with values, size before and after (actions and structure; repeat the existing structure for confirmation).
 2. A decision card confirms it. A **risky** change (migrates or deletes data, changes permissions or lists, rebuilds a flow in productive use) offers "Audit first" (skill ppp-audit) as the second option.
-3. Commit. Then the **one stopping point** of mode quick: `CHANGE.md` stands, so a new chat can continue; card "New chat (recommended)", "Continue here", with the start prompt as a code block above it.
+3. Commit. Then the **one stopping point** of mode quick: `CHANGE.md` stands, so a new chat can continue; `ppp checkpoint` prints the card "New chat (recommended)", "Continue here" and the start prompt for the code block above it.
 
 Done when the proposal is confirmed and committed.
 

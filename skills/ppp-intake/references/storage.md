@@ -5,19 +5,20 @@
 | storage | remote | after each step | backup | another computer |
 |---|---|---|---|---|
 | github | origin on github.com | commit and push | the remote | `git pull` |
-| local | none | commit | `ppp backup` on request | `ppp backup` there, `ppp restore` here |
+| local | none | commit | `ppp backup` at each stopping point, into `ppp-sicherungen` beside the project | `ppp backup` there, `ppp restore` here |
 | bitbucket | prepared, not tested yet | commit and push | the remote | `git pull` |
 
 ## At intake
 - **GitHub:** a new private repository with `gh repo create <name> --private --source . --remote origin` after a card, or an existing one with `ppp storage github --remote <url>`. Commit "Intake" and push.
-- **Local folder:** no server, no project data on GitHub. The project folder is the folder the user opened, in OneDrive as anywhere else. Commit "Intake". When `ppp settings` shows no `backupFolder`, ask on one card for a second folder for the backups, such as `ppp-backup` in OneDrive or on a network drive, and save it with `ppp settings --backup <folder>`.
+- **Local folder:** no server, no project data on GitHub. The project folder is the folder the user opened, in OneDrive as anywhere else; best one folder per project inside a folder for all projects. Commit "Intake", then `ppp backup`: it creates `ppp-sicherungen/<prefix>/` beside the project, where every project of that folder backs up. `backupFolder` in `ppp settings` is only for a user who wants another place.
 - **Bitbucket:** in preparation. Start as local folder and note in `STATE.md` under "Open questions and assumptions to confirm": "Storage: Bitbucket once it is connected".
 
 ## Working in a local folder
 - Commit after each step as in every project; the history stays in the folder. Session logs stay on this computer: `ppp sessions` skips local projects.
-- Back up when the user asks, and when `ppp check` reminds you (last backup older than 7 days with commits after it): offer it on a card, "Back up now (recommended)" or "Later". `ppp backup` writes one checked bundle with the whole history; it refuses uncommitted changes, so commit first. The newest 10 stay; `ppp backup --list` shows them.
+- Back up at each stopping point, when the user asks, and when `ppp check` reminds you, without a card. `ppp backup` writes one checked bundle with the whole history into `ppp-sicherungen/<prefix>/` beside the project; it refuses uncommitted changes, so commit first. The newest 10 stay; `ppp backup --list` shows them.
 - An older state of a file or folder comes from the project's own history: `git log -- <path>`, then `git restore --source <commit> -- <path>`, check it, commit.
 - A lost or damaged folder, or a move to another computer: `ppp restore <backup folder>/<prefix> <new folder>` takes the newest backup, a `.bundle` file a chosen one. The new folder is the project from then on: open it as the workspace and run `ppp check`. One folder at a time.
+- Another folder on this computer, e.g. back into OneDrive: `ppp move <new folder>` copies the project with its history and local files, keeps the material already there outside git, follows in the register and renames the old folder to `<name>.verschoben-<date>`. Then the user opens the new folder and starts a new chat there.
 
 ## ZIPs for another computer
 `exchange/` stays out of git, because a package can be rebuilt from its commit. A project that is built on one computer and exported or imported on another needs its ZIPs to travel:
