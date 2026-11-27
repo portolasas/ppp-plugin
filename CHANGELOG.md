@@ -2,6 +2,14 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.4 (2026-11-27)
+- Probesitzung am Firmenrechner (27.11.): pacDirect kennt nur noch deny und allow; ask genehmigte der Host bei „allow all“ still, ein altes ask gilt als deny, ppp check warnt
+- pac-Hook: kein Fehlalarm mehr bei pac in einem Text (Commit-Nachricht, Here-Doc, Here-String); abgewiesen bleibt, was die Shell ausführt (bash -c, pwsh -Command, iex, $( ), eine Here-Doc an eine Shell, eine Zuweisung wie $r = pac …); pac allein, pac auth list und pac solution version sind lokal
+- Karte vor dem Import nur noch über imports der Umgebung, Vorgabe card für jede Rolle; confirmImport und inUse schalten keine Karte mehr; alte Projekte behalten ihr Verhalten, ppp connect trägt confirmImport um (Marke importsFrom: wird die Umgebung später test, production oder genutzt, kommt die Karte wieder)
+- ppp move: git worktree repair für verknüpfte Worktrees, auch im Projektordner; Karte vor einem leeren, anders benannten Zielordner; ppp init weist ein Präfix ab, das ein anderes Projekt dieses Rechners hat; ppp keep nimmt keinen Ordner eines inaktiven Moduls
+- Kernregeln Stufe 2: Regelregister mit Erhaltungstest; was einen belegten Träger hat, steht in den ersten Zeilen von ppp check und beim Sitzungsstart (Push je Ablage, Paketinhalt je Modus, Skill je Modul, paste code, Sprache der Dateien, Einstellungen); connect, storage, settings und init --from-quick geben die Lagezeilen neu aus; neue Kernregel: ein Projekt zieht nur mit ppp move um
+- ppp checkpoint: kein Platzhalter der Vorlage als nächster Schritt; eine Marke, die nicht geschrieben werden kann, hält den Haltepunkt nicht auf
+
 ## 0.28.3 (2026-11-26)
 - Leitplanken statt Sperren (LEITPLANKEN, Nutzer 26.11.): Grundsatz „ppp schützt, der Nutzer entscheidet“ in den Kernregeln; ppp check meldet Strukturvorlieben als Warnung, Fehler bleibt nur, was einen Schritt scheitern lässt; Kernregel: fix each ERROR first, tell the user each WARN, move or delete their files only after a card
 - Ablage: Sicherung eines lokalen Projekts automatisch neben dem Projekt in <Ordner aller Projekte>/ppp-sicherungen/<Präfix>/, an jedem Haltepunkt; ppp init lehnt den Ordner aller Projekte ab und rät zu einem Unterordner; Material im geöffneten Ordner bleibt außerhalb von git; Office-Sperrdateien halten ppp backup nicht auf

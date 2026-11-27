@@ -124,9 +124,11 @@ def scan(home: Path) -> list[str]:
 
 
 def prefixes(root: Path | None = None) -> set[str]:
-    """The prefixes of the other projects in the register, in lower case; a folder's own entry does not count."""
+    """The prefixes of the other projects in the register, in lower case; a folder's own entry does not count, nor one
+    whose folder holds no project any more (moved, deleted, the old copy of ppp move)."""
     own = str(root.resolve()) if root else None
-    return {str(e["prefix"]).casefold() for key, e in read().items() if key != own and e.get("prefix")}
+    return {str(e["prefix"]).casefold() for key, e in read().items()
+            if key != own and e.get("prefix") and (Path(key) / "project.json").is_file()}
 
 
 def with_solution(name: str | None, root: Path | None = None) -> list[str]:

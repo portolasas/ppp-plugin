@@ -112,7 +112,7 @@ def connect_target(root: Path, name: str, in_use: bool | None, role: str = "test
     """ppp connect "<Name>" --role test|production --target [--in-use yes|no] [--imports card|auto|never]
     (ERWEITERUNGEN C.1, LEITPLANKEN L-4): find the environment by its display name and write only
     environments/<target>.json (name, environmentUrl, role, inUse, imports when given; other fields stay); project.json
-    keeps its environment and confirmImport. Returns the lines: Connected as move target, the solutions of the project
+    keeps its environment. Returns the lines: Connected as move target, the solutions of the project
     there, the publisher line (publisher.connect_lines), the connections per connector, Next. Refused: a file of this
     alias with imports never, unless --imports changes it, or with another address (its bindings and values belong to
     that environment), and any other file in environments/ that names this address with imports never."""
@@ -137,7 +137,7 @@ def connect_target(root: Path, name: str, in_use: bool | None, role: str = "test
             "inUse": bool(old.get("inUse", False)) if in_use is None else in_use,
             **({"imports": imports} if imports else {}),
             **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "type", "inUse",
-                                                         *(("imports",) if imports else ()))}}
+                                                         *(("imports", tenant.CARRIED) if imports else ()))}}
     before = file.read_bytes() if file.is_file() else None
     importlog.write_json(file, data)
     try:        # a read that fails leaves the file as it was, not half new (review 14.11.)
@@ -159,9 +159,9 @@ def _target_lines(root: Path, own: dict, found: dict, alias: str, role: str = "t
     lines = [f"Connected as move target {found['name']}: environments/{alias}.json with its address, role {role}, type "
              f"{found.get('type') or '?'} in pac env list (the number does not tell test from production), imports {mode}; "
              f"project.json keeps {own['alias']}."]
-    if mode != ("card" if role in ("test", "production") else "auto"):
-        lines.append(f"imports {mode} differs from the default for role {role}: record the user's choice with ppp new decision "
-                     "(LEITPLANKEN L-3).")
+    if mode != "card":
+        lines.append(f"imports {mode} differs from the default for role {role} (card, the same for every role): record the "
+                     "user's choice with ppp new decision (LEITPLANKEN L-3).")
     online = tenant.solutions(found["url"])
     for s in load_config(root).get("solutions") or []:
         there = online.get(str(s.get("uniqueName", "")).lower())

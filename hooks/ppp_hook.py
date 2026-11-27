@@ -45,15 +45,30 @@ QUICK_FIRST = ("Manual changes in the tenant", "Open points", "Current change")
 # further back (an argument, a text in quotes) is not a call.
 _WRAPPER = (r"(?:(?:sudo|call|exec|start|command|env|time|nohup|winpty|xargs|do|then|else|elif|if|while|until"
             r"|iex|invoke-expression|dotnet(?:\s+tool\s+run)?|start-process(?:\s+-filepath)?|cmd(?:\.exe)?\s+/[ck]"
-            r"|(?:bash|sh|zsh|pwsh|powershell)(?:\.exe)?(?:\s+-\w+)*\s+-(?:\w*c|command))\s+[\"']?|!\s*|\w+=\S*\s+)*")
+            r"|(?:bash|sh|zsh|pwsh|powershell)(?:\.exe)?(?:\s+-\w+)*\s+-(?:\w*c|command))\s+[\"']?|!\s*|\w+=\S*\s+"
+            r"|\$[\w:]+\s*=\s*)*")     # $r = pac org who: an assignment in PowerShell runs it (final review 27.11.)
 PAC_CALL = re.compile(r"(?:^|[\n;|&({`]|\$\()\s*" + _WRAPPER
                       + r"""(?:"[^"\n]*[\\/]|'[^'\n]*[\\/]|[^\s"'|;&()]*[\\/]|["'])?pac(?:\.exe|\.cmd|\.bat)?["']?(?=\s|$|[;|&)])""",
                       re.I)
 TERMINAL = re.compile(r"bash|shell|terminal|command|exec", re.I)
-# pac that works on files only, never on the tenant: free in every project (LEITPLANKEN L-5, 26.11.)
-LOCAL_PAC = re.compile(r"""\s*(?:help|--?help|-h|-\?|--?version|solution\s+(?:pack|unpack|create-settings|init|add-reference)"""
+# pac that works on files only, never on the tenant: free in every project (LEITPLANKEN L-5, 26.11.); pac alone prints
+# its help, auth list reads the profiles of this computer (final review 26.11.)
+LOCAL_PAC = re.compile(r"""[ \t]*(?:$|[\r\n;|&)])|\s*(?:help|--?help|-h|-\?|--?version|auth\s+list"""
+                       r"""|solution\s+(?:pack|unpack|create-settings|init|add-reference|version)"""
                        r"""|canvas\s+(?:pack|unpack))(?=\s|$|[;|&)"'])""", re.I)
-PAC_DIRECT = ("deny", "ask", "allow")   # project.json pacDirect: the user's choice for pac against the tenant
+# A separator or a line start inside a text is no command start: a commit message that quotes "(pac solution export)",
+# a here-doc or here-string. Unless the shell runs the text: the command of a wrapper (bash -c "…", pwsh -Command '…',
+# iex "…", python -c "…"), or $( … ) and `…` where the text expands (final review 26.11.).
+_RUNS_TEXT = re.compile(r"(?:\s-\w*c|\s-command|\s-encodedcommand|\s/[ck]|\biex|\binvoke-expression|\beval|\s-argumentlist"
+                        r"|\s-filepath|\s-scriptblock|\s-e|\s--eval)\s*\(?\s*$", re.I)
+# a here-doc or here-string that a shell or an interpreter reads runs (bash <<'EOF', cat <<EOF | sh, @"…"@ | iex)
+_SHELL = re.compile(r"\b(?:bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|python\d*|py|node|perl|ruby|iex|invoke-expression|eval"
+                    r"|source|xargs)(?:\.exe)?\b", re.I)
+_HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][\w.-]*)\2")
+_HERESTRING = re.compile(r"@(['\"])\r?\n")
+PAC_DIRECT = ("deny", "allow")   # project.json pacDirect: the user's choice for pac against the tenant
+# ask is gone since the probe of 27.11.: the agents view of VS Code ran pac without asking, so ask meant allow
+# there; a project.json that still says ask counts as deny (ppp check warns)
 DENIED = ("ppp: this project is connected to the tenant (environment {alias}), and this command calls pac against the tenant. "
           "The ppp commands carry the checks a direct call skips: ppp connect, ppp export, ppp import, ppp tenant, ppp runs, "
           "ppp members. pac for local work (solution pack, unpack, create-settings, help) is fine. What these do not offer "
@@ -245,9 +260,97 @@ def command_lines(data: dict) -> list[str]:
     return [v for v in given.values() if isinstance(v, str)] if TERMINAL.search(name) else []
 
 
+def _runs_before(line: str, i: int) -> bool:
+    """A wrapper right before position i runs the text that starts there; only the last 80 characters count, so a long
+    line with many quotes stays linear (final review 27.11.: 60 KB took longer than the hook may)."""
+    return bool(_RUNS_TEXT.search(line, max(0, i - 80), i))
+
+
+def texts(line: str, backslash: bool = True) -> list[tuple[int, int, bool, bool]] | None:
+    """The parts of a command line that are text, not commands, as (start, end, expands, runs): quoted strings,
+    PowerShell here-strings and the bodies of here-docs. runs: a shell or an interpreter reads the text (a wrapper
+    before a quote, bash <<'EOF', cat <<EOF | sh, @"…"@ | iex). backslash: read \\ as an escape (bash) or not (a
+    PowerShell path such as "C:\\a\\"); tenant_pac reads both ways. None when the quotes do not pair up (an apostrophe
+    in an unquoted text): then every pac stays a call, the guard errs on the side of refusing."""
+    spans, pending, i, n = [], [], 0, len(line)
+    while i < n:
+        c = line[i]
+        if c == "\n" and pending:      # the bodies of the here-docs of this line follow it, each up to its word
+            begin = line.rfind("\n", 0, i) + 1
+            command = line[begin:i]     # the command line that names the here-docs: does a shell read them?
+            start = i
+            for strip, word, expands in pending:
+                k = start + 1
+                while True:
+                    e = line.find("\n", k)
+                    row = line[k:] if e < 0 else line[k:e]
+                    if (row.lstrip("\t") if strip else row).rstrip("\r") == word:
+                        break
+                    if e < 0:
+                        return None
+                    k = e + 1
+                spans.append((start, k, expands, bool(_SHELL.search(command))))
+                start = k + len(row) if e < 0 else e
+            pending, i = [], start
+            continue
+        here = _HERESTRING.match(line, i) if c == "@" else None
+        if here:
+            close = re.compile(r"\r?\n" + here.group(1) + "@").search(line, here.end())
+            if not close:
+                return None
+            after = line[close.end():].split("\n", 1)[0]
+            runs = _runs_before(line, i) or bool(re.search(r"\|\s*&?\s*" + _SHELL.pattern, after, re.I))
+            spans.append((here.end() - 1, close.start() + 1, here.group(1) == '"', runs))
+            i = close.end()
+            continue
+        doc = _HEREDOC.match(line, i) if c == "<" and not line.startswith("<<<", i) else None
+        if doc:
+            pending.append((doc.group(1) == "-", doc.group(3), not doc.group(2)))
+            i = doc.end()
+            continue
+        if c == "\\" and backslash:
+            i += 2
+            continue
+        if c in "\"'":
+            j = i + 1
+            while j < n and line[j] != c:
+                j += 2 if c == '"' and (line[j] == "`" or (backslash and line[j] == "\\")) else 1
+            if j >= n:
+                return None
+            spans.append((i + 1, j, c == '"', _runs_before(line, i)))
+            i = j + 1
+            continue
+        i += 1
+    if pending:
+        return None
+    # quotes inside $( … ) split an expanding text in two: "$(cd "$d" && pac …)". From the first $( on, every
+    # expanding text runs (final review 27.11.)
+    sub = next((s for s, e, x, _ in spans if x and "$(" in line[s:e]), None)
+    return spans if sub is None else [(s, e, x, r or (x and s >= sub)) for s, e, x, r in spans]
+
+
+def _in_text(spans: list, pos: int, line: str) -> bool:
+    """True when pos lies in a text no shell runs. In an expanding text $( … ) and `…` run, also a separator inside
+    them: "Org: $(cd x; pac org who)" (final review 27.11.)."""
+    for start, end, expands, runs in spans:
+        if start <= pos < end:
+            if runs:
+                return False
+            return not (expands and ("$(" in line[start:pos + 2] or "`" in line[start:pos + 1]))
+    return False
+
+
 def tenant_pac(line: str) -> bool:
-    """True when the line calls pac for anything but local work on files (LOCAL_PAC)."""
-    return any(not LOCAL_PAC.match(line, m.end()) for m in PAC_CALL.finditer(line))
+    """True when the line calls pac for anything but local work on files (LOCAL_PAC), outside a text. The line is read
+    with and without backslash escapes; either reading that finds a call refuses (final review 27.11.)."""
+    calls = [m for m in PAC_CALL.finditer(line) if not LOCAL_PAC.match(line, m.end())]
+    if not calls:
+        return False
+    for backslash in (True, False):
+        spans = texts(line, backslash)
+        if spans is None or any(not _in_text(spans, m.start(), line) for m in calls):
+            return True
+    return False
 
 
 def pre_tool_use(data: dict, root: Path, tool: str) -> dict | None:
@@ -262,9 +365,8 @@ def pre_tool_use(data: dict, root: Path, tool: str) -> dict | None:
     if not isinstance(alias, str) or not alias:
         return None  # offline: the tenant is out of reach anyway, and the rules name ppp pack and ppp unpack
     if direct == "allow":
-        return None  # the user's choice (L-5)
-    decision = "ask" if direct == "ask" else "deny"
-    answer = {"permissionDecision": decision, "permissionDecisionReason": DENIED.format(alias=alias)}
+        return None  # the user's choice (L-5); anything else, ask of 0.28.3 too, is deny
+    answer = {"permissionDecision": "deny", "permissionDecisionReason": DENIED.format(alias=alias)}
     if tool == "copilot":  # both forms refuse in the agent host (pac test round 1, H3 and H4); this one names no event
         return answer
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", **answer}}

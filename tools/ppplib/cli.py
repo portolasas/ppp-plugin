@@ -785,7 +785,14 @@ def cmd_check(a) -> int:
     from . import agent, connected, registry, situation, team
     root = find_root(a.project)
     try:    # first, before the fetch and the tenant: a long or cut output keeps them (KERNREGELN, review 26.11.)
-        rules = situation.text(root, load_config(root), agent.read_settings())
+        settings = agent.read_settings()
+        rules = situation.text(root, load_config(root), settings)
+        if rules and settings is None:     # the session start says it too; the core rules no longer (stage 2)
+            rules += (f"- No settings on this computer ({agent.SETTINGS}): ask language of chat and cards and guidance "
+                      "(beginner, standard, experienced) on one card, then ppp settings --language <code> --guidance <level>.\n")
+        elif rules and isinstance(settings, dict):   # also without hooks, where the session start says nothing (review 27.11.)
+            rules += (f"- Settings: chat and cards in {settings.get('language') or 'the user’s language'}, guidance "
+                      f"{settings.get('guidance') or 'standard'}.\n")
     except (ToolError, OSError, ValueError):
         rules = ""
     if rules:
@@ -806,6 +813,15 @@ def _yes(value: str | None) -> bool | None:
     return None if value is None else value == "yes"
 
 
+def _imports(a) -> str | None:
+    """--imports, else the hidden --confirm-import yes of before as card. Its no is no value here: ppp connect weighs it
+    with the role and use the environment has (legacy_no), so it opens no test, production or environment in use
+    (final review 27.11.); a move target is always test or production."""
+    if a.imports:
+        return a.imports
+    return "card" if a.confirm_import == "yes" else None
+
+
 def _project_alias(root: Path) -> str:
     """The alias of the project's environment for a message, also offline."""
     return load_config(root).get("environment") or "the project's environment"
@@ -820,12 +836,12 @@ def cmd_connect(a) -> int:
         if not a.name:
             raise ToolError("ppp connect --target needs the display name of the move target: ppp connect \"<Name>\" --role "
                             "test|production --target.")
-        if a.off or a.confirm_import is not None or a.pac_direct:
-            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off, "
-                            "--confirm-import or --pac-direct, which belong to project.json.")
-        print("\n".join(move.connect_target(root, a.name, _yes(a.in_use), a.role, a.imports)))
+        if a.off or a.pac_direct:
+            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off or "
+                            "--pac-direct, which belong to project.json.")
+        print("\n".join(move.connect_target(root, a.name, _yes(a.in_use), a.role, _imports(a))))
         return 0
-    if a.pac_direct:    # project.json only, no tenant call; ask and allow after their card
+    if a.pac_direct:    # project.json only, no tenant call; allow after its card
         if a.name or a.role or a.in_use or a.confirm_import or a.imports or a.off:
             raise ToolError("ppp connect --pac-direct stands alone: the connection is set by another ppp connect.")
         lines = connected.set_pac_direct(root, a.pac_direct, a.confirmed)
@@ -833,7 +849,8 @@ def cmd_connect(a) -> int:
         return 1 if lines and lines[-1].startswith("CONFIRM FIRST") else 0
     if a.confirmed is not None:
         raise ToolError("--confirmed belongs to --pac-direct here.")
-    lines = connected.connect(root, a.name or None, a.role, _yes(a.in_use), _yes(a.confirm_import), a.off, a.imports)
+    lines = connected.connect(root, a.name or None, a.role, _yes(a.in_use), off=a.off, imports=_imports(a),
+                              legacy_no=a.confirm_import == "no" and not a.imports)
     if not a.off and load_config(root).get("mode") != "quick":  # the publisher of the settings there (ERWEITERUNGEN A.1);
         lines += publisher.connect_lines(root, tenant.environment(root))   # mode quick has the solution's only (SM-13)
     print("\n".join(lines))
@@ -971,7 +988,7 @@ def cmd_restore(a) -> int:
 
 
 def cmd_move(a) -> int:
-    print("\n".join(storage.move(find_root(a.project), Path(a.target))))
+    print("\n".join(storage.move(find_root(a.project), Path(a.target), confirmed=a.confirmed)))
     return 0
 
 
@@ -1174,25 +1191,25 @@ def build_parser() -> argparse.ArgumentParser:
                                                        "'Citizen Developments')")
     c.add_argument("--role", choices=structure.ENVIRONMENT_ROLES, default=None,
                    help="what the environment is for: development (built and imported here), test (the user test) or "
-                        "production (the solution is used there); test and production get a card before each import, "
-                        "--imports changes that. pac does not name it, so the first connect needs it; afterwards the role "
-                        "in environments/<alias>.json counts")
+                        "production (the solution is used there); the card before an import follows --imports, not the "
+                        "role. pac does not name it, so the first connect needs it; afterwards the role in "
+                        "environments/<alias>.json counts")
     c.add_argument("--in-use", choices=("yes", "no"), default=None,
-                   help="yes: the solution is in productive use there, so a card comes before every import (not with "
-                        "--imports auto)")
-    c.add_argument("--confirm-import", choices=("yes", "no"), default=None,
-                   help="card before every import (yes, default), or only on a deviation in the tenant and on a first import "
-                        "(no); --imports auto overrides yes")
+                   help="yes: the solution is in productive use there; a description in the lines and on the cards, the "
+                        "card before an import follows --imports")
+    # before 26.11.: confirmImport in project.json; now read as --imports card|auto, an explicit --imports wins
+    c.add_argument("--confirm-import", choices=("yes", "no"), default=None, help=argparse.SUPPRESS)
     c.add_argument("--imports", choices=tenant.IMPORTS, default=None,
-                   help="what ppp may do in this environment, the user's choice: card (a card before each import; the "
-                        "default for the roles test and production), auto (a card only where the import itself asks: "
-                        "drift, the first import, a new solution) or never (ppp only reads); with --target for the target")
+                   help="what ppp may do in this environment, the user's choice and alone what decides the card before "
+                        "an import: card (a card before each import; the default for every role), auto (a card only where "
+                        "the import itself asks: drift, the first import, a new solution) or never (ppp only reads); with "
+                        "--target for the target")
     c.add_argument("--pac-direct", choices=tenant.PAC_DIRECT, default=None,
                    help="the user's choice, after a card, for pac calls against the tenant outside the ppp commands: deny "
-                        "(the hook stops them; default), ask (the editor asks before each) or allow; writes project.json only; "
-                        "ask and allow answer CONFIRM FIRST, then the same command with --confirmed <code>")
+                        "(the hook stops them; default) or allow; writes project.json only; allow answers CONFIRM FIRST, "
+                        "then the same command with --confirmed <code>")
     c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
-                   help="with --pac-direct ask or allow: the code its CONFIRM FIRST line names, after the user's card")
+                   help="with --pac-direct allow: the code its CONFIRM FIRST line names, after the user's card")
     c.add_argument("--off", action="store_true", help="make the project offline again; the environment file stays")
     c.add_argument("--target", action="store_true",
                    help="with a name and --role test or production: connect a move target, a second environment (the user "
@@ -1371,9 +1388,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--role", choices=structure.ENVIRONMENT_ROLES, default=None,
                    help="with --environment: what the environment is for (development, test, production); pac does not "
                         "name it. Without it the file has no role yet and ppp connect --role sets it")
-    c.add_argument("--confirm-import", choices=("yes", "no"), default=None,
-                   help="with --environment: a card before every import (yes, default), or only on a deviation in the "
-                        "tenant and on the first import into an environment (no)")
+    # before 26.11.: confirmImport in project.json; now no writes imports auto into environments/<alias>.json (yes: the
+    # default card, nothing written); ppp connect --imports sets it afterwards
+    c.add_argument("--confirm-import", choices=("yes", "no"), default=None, help=argparse.SUPPRESS)
     c.add_argument("--publisher", default="",
                    help="unique name of the Publisher of the solutions (publisher in project.json); without it the unique "
                         "name from ~/.ppp/settings.json (ppp settings --publisher-name), if there is one")
@@ -1442,6 +1459,9 @@ def build_parser() -> argparse.ArgumentParser:
                                   "target stays where it is, outside git; the old folder is renamed to "
                                   "<name>.verschoben-<date>, the register follows.", False)
     c.add_argument("target", help="the new project folder: new, empty, or holding only the user's material")
+    c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
+                   help="the code a CONFIRM FIRST line names (an empty folder with another name than the project), "
+                        "after the user's card")
 
     c = sub.add_parser("restore", help="Restore a backup into a new folder; never overwrites.",
                        description="Clone a backup bundle, or the newest one in a folder, into a new folder, remove the "
@@ -1602,6 +1622,26 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+AFTER_CHANGE = "Rules for this project now, after this change:"
+
+
+def _rules_after(args) -> None:
+    """A command that changes a fact of the rules for this project (connect, storage, settings, init --from-quick)
+    prints them anew, so the chat holds the changed lines and not the ones of the session start (KERNREGELN stage 2)."""
+    command = getattr(args, "command", "")
+    if command not in ("connect", "storage", "settings") and not (command == "init" and getattr(args, "from_quick", False)):
+        return
+    from . import agent, situation
+    try:
+        start = Path(args.folder) if command == "init" and getattr(args, "folder", "") else getattr(args, "project", None)
+        root = find_root(start)
+        rules = situation.text(root, load_config(root), agent.read_settings())
+    except (ToolError, OSError, ValueError):
+        return
+    if rules:
+        print("\n" + rules.replace(situation.HEAD, AFTER_CHANGE, 1), end="")
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -1615,8 +1655,14 @@ def main(argv: list[str] | None = None) -> int:
             if root is not None:        # one call at a time against the tenant (projectlock)
                 from . import projectlock
                 with projectlock.held(root, f"ppp {args.command}"):
-                    return args.func(args)
-        return args.func(args)
+                    code = args.func(args)
+                if code == 0:
+                    _rules_after(args)
+                return code
+        code = args.func(args)
+        if code == 0:
+            _rules_after(args)
+        return code
     except (ToolError, OSError) as ex:  # file errors too, as one line instead of a traceback
         print(f"ERROR: {ex}", file=sys.stderr)
         return 2

@@ -34,11 +34,11 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
                    "CHANGE.md stands.")
     elif mode == "small":
         out.append("Mode small: intake, clarification, planning and the first package run in this one chat; ppp checkpoint "
-                   "says when a new chat helps.")
+                   "says when a new chat helps. A package is the main solution without apps (ppp pack).")
     elif mode == "large":
         out.append("Mode large: a package carries the transfer solution <prefix>Transfer (ppp pack chooses it).")
     elif mode == "medium":
-        out.append("Mode medium.")
+        out.append("Mode medium: a package is the main solution without apps (ppp pack).")
     if config.get("storage") == "local":     # mode quick keeps no backups (SCHNELLMODUS SM-14)
         out.append("Storage local: commit after each step, never pull or push"
                    + ("." if mode == "quick" else "; ppp checkpoint backs up beside the project."))
@@ -48,15 +48,12 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     if env is None:
         out.append("Offline: the user exports and imports by hand, guided by your tenant-step cards.")
     else:
-        chosen, mode_i = env.get("imports"), tenant.imports_of(env)
-        card = ("ppp only reads there (imports never)" if mode_i == "never" else
-                "a card before each import" if mode_i == "card" or (chosen != "auto" and (config.get("confirmImport", True)
-                                                                                         or env.get("inUse")))
-                else "a card only on drift and the first import")
+        card = {"never": "ppp only reads there (imports never)", "card": "a card before each import",
+                "auto": "a card only on drift and the first import"}[tenant.imports_of(env, config)]
         out.append(f"Connected to {env.get('name') or env['alias']} (role {env.get('role') or 'not set'}; {card}): you run "
                    "ppp export and ppp import and show only the cards they ask for; pac against the tenant only through "
                    "ppp commands" + (f" (pacDirect {config['pacDirect']}: the user's choice)"
-                                     if config.get("pacDirect") in ("ask", "allow") else "") + ".")
+                                     if config.get("pacDirect") == "allow" else "") + ".")
     language = config.get("fileLanguage") or (settings or {}).get("language")
     if language:
         out.append(f"Files for people in {language}"
@@ -65,7 +62,9 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     modules = [m for m in config.get("modules") or [] if isinstance(m, str)]
     if modules:
         out.append("Modules: " + ", ".join(f"{m} (skill ppp-{m})" for m in modules)
-                   + "; load a module's skill before building in components/<module>/.")
+                   + "; load a module's skill before building in components/<module>/."
+                   + (" App changes reach Studio by \"paste code\" from components/power-apps/screens/."
+                      if "power-apps" in modules else ""))
     return out
 
 

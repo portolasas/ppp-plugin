@@ -32,8 +32,8 @@ FIRST_IMPORT = "first import by ppp from this project into this environment"
 # (pac test, re-run of round 1, 2026-11-13, J), so the role is given once on the first ppp connect.
 ROLES_EXPLAINED = ("development (the work is built and imported here), test (a package moves here for the user test) or "
                    "production (the solution is used there); the role says what the environment is for, not what ppp may do: "
-                   "--imports card (a card before each import, the default for test and production), auto or never (ppp only "
-                   "reads) is the user's choice (LEITPLANKEN L-4)")
+                   "--imports card (a card before each import, the default for every role), auto or never (ppp only reads) "
+                   "is the user's choice (LEITPLANKEN L-4)")
 
 
 def new_version_step(root: Path, name: str, alias: str, *versions: str, target: str = "<target>") -> str:
@@ -88,13 +88,12 @@ def backup_folder(root: Path, env: dict, name: str) -> Path:
 
 
 def _card(env: dict) -> str:
+    """When a card comes before an import, by imports alone (tenant.imports_of)."""
     mode = tenant.imports_of(env)
     if mode == "never":
         return "no import at all (imports never, ppp only reads)"
     if mode == "card":
-        return "always" + (f" (role {env['role']})" if env.get("role") in ("test", "production") and not env.get("imports") else " (imports card)")
-    if env.get("imports") != "auto" and (env["confirmImport"] or env["inUse"]):
-        return "always"
+        return "always" + (" (imports card)" if env.get("imports") else " (the default)")
     return f"only on a deviation in the tenant and on the {FIRST_IMPORT}"
 
 
@@ -120,12 +119,14 @@ def need_role(env: dict) -> None:
 
 # ------------------------------------------------------------------ ppp connect
 def connect(root: Path, name: str | None = None, role: str | None = None, in_use: bool | None = None,
-            confirm: bool | None = None, off: bool = False, imports: str | None = None) -> list[str]:
+            off: bool = False, imports: str | None = None, legacy_no: bool = False) -> list[str]:
     """Connect the project to an environment by its display name, or refresh the connection it has: find the
     environment in the tenant, write its address, role and use into environments/<alias>.json and the alias into
     project.json, and say which solutions of the project are online (VERBUNDEN VB-2, VB-3, VB-11). The role comes from
     --role or from the file; without either nothing is written. Names the usual durations there. The default
-    environment is the default; working in a development environment of one's own is the user's free choice."""
+    environment is the default; working in a development environment of one's own is the user's free choice.
+    imports goes into the file when given. confirmImport of an older project.json goes: where it meant no card
+    (tenant.imports_of) and the file has no imports, the file gets imports auto (LEITPLANKEN, "Was kann weg?", 26.11.)."""
     path = root / "project.json"
     config = json.loads(path.read_text(encoding="utf-8-sig"))
     alias = config.get("environment")
@@ -170,35 +171,47 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
         if hit:
             s["uniqueName"] = hit["name"]
             renamed.append(f"{given} -> {hit['name']}")
-    data = {"name": found["name"], "environmentUrl": found["url"], "role": role,
-            "inUse": bool(old.get("inUse", False)) if in_use is None else in_use,
-            **({"imports": imports} if imports else {}),
-            **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "inUse", *(("imports",) if imports else ()))}}
+    used = bool(old.get("inUse", False)) if in_use is None else in_use
+    # confirmImport false of before moves into the file as imports auto; anything else is the default card. The hidden
+    # --confirm-import no counts as that false, with the role and use the environment has now (final review 27.11.)
+    legacy = {**config, "confirmImport": False} if legacy_no else config
+    carried = not imports and "imports" not in old and tenant.imports_of({"role": role, "inUse": used}, legacy) == "auto"
+    imports = imports or ("auto" if carried else None)
+    # a value given or carried now replaces imports and its mark; without one both stay as they are
+    drop = ("name", "environmentUrl", "role", "inUse", *(("imports", tenant.CARRIED) if imports else ()))
+    data = {"name": found["name"], "environmentUrl": found["url"], "role": role, "inUse": used,
+            **({"imports": imports} if imports else {}), **({tenant.CARRIED: "confirmImport"} if carried else {}),
+            **{k: v for k, v in old.items() if k not in drop}}
     importlog.write_json(file, data)
-    confirm = config.get("confirmImport", True) if confirm is None else confirm
     new = {}
     for key, value in config.items():
         if key not in ("environment", "confirmImport"):
             new[key] = value
         if key == "storage":
-            new.update(environment=alias, confirmImport=confirm)
+            new["environment"] = alias
     new.setdefault("environment", alias)
-    new.setdefault("confirmImport", confirm)
     importlog.write_json(path, new)
-    env = {"confirmImport": confirm, "inUse": data["inUse"], "role": role, "imports": data.get("imports")}
+    env = {"inUse": data["inUse"], "role": role, "imports": data.get("imports"), tenant.CARRIED: data.get(tenant.CARRIED)}
     lines = [f"Connected to {found['name']}: environments/{alias}.json with its address, role {role}, "
              + ("in productive use" if data["inUse"] else "not in productive use") + f"; card before each import: {_card(env)}.",
              importlog.usual_line(root, alias)]
+    if "confirmImport" in config:
+        lines.append(f"confirmImport removed from project.json: the card before an import follows imports in environments/{alias}.json "
+                     + ("alone; confirmImport false meant no card here, so the file now says imports auto." if carried else
+                        f"alone (now: {tenant.imports_of(env)})."))
     if renamed:
         lines.append("Display name taken as the unique name of the solution in project.json: " + ", ".join(renamed))
     for s in config.get("solutions") or []:
         there = online.get(str(s.get("uniqueName", "")).lower())
         lines.append(f"  {s.get('uniqueName')} ({s.get('role')}): " + (f"online {there['version']}" + (", managed" if there["managed"] else "")
                                                                     if there else "not in this environment yet"))
-    default = "card" if role in ("test", "production") else "auto"
-    if data.get("imports") and data["imports"] != default:
-        lines.append(f"imports {data['imports']} differs from the default for role {role} ({default}): record the user's "
-                     "choice with ppp new decision (LEITPLANKEN L-3).")
+    if legacy_no and not carried:
+        lines.append(f"--confirm-import no of before: {alias} has the role {role}" + (", in productive use" if used else "")
+                     + (", and its own imports" if "imports" in old else "") + ", so the card stays as before. "
+                     "--imports auto drops it, the user's choice after a card.")
+    if data.get("imports") and data["imports"] != "card" and not (carried and not legacy_no):
+        lines.append(f"imports {data['imports']} differs from the default for role {role} (card, the same for every role): "
+                     "record the user's choice with ppp new decision (LEITPLANKEN L-3).")
     elif role == "production" and not data.get("imports"):
         lines.append("Role production: ppp exports and imports there like anywhere, with a card before each import. The user "
                      "decides: --imports auto drops that card, --imports never makes ppp only read there; record the "
@@ -208,10 +221,10 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
 
 
 def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) -> list[str]:
-    """ppp connect --pac-direct deny|ask|allow [--confirmed CODE] (LEITPLANKEN L-5): the user's choice for pac calls
-    against the tenant outside the ppp commands, which the hook stops by default. ask and allow only with the code of
-    their card, so the refusal of the hook is no way for the agent to unlock itself (review 26.11.); deny removes the
-    field and needs none."""
+    """ppp connect --pac-direct deny|allow [--confirmed CODE] (LEITPLANKEN L-5): the user's choice for pac calls
+    against the tenant outside the ppp commands, which the hook stops by default. allow only with the code of its card,
+    so the refusal of the hook is no way for the agent to unlock itself (review 26.11.); deny removes the field and
+    needs none. ask is gone: the agents view of VS Code did not ask (probe 27.11.)."""
     if value not in tenant.PAC_DIRECT:
         raise ToolError(f"--pac-direct must be one of {', '.join(tenant.PAC_DIRECT)}")
     path = root / "project.json"
@@ -220,7 +233,7 @@ def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             ok = cards.confirm("CONFIRM FIRST (pac against the tenant outside the ppp commands): show a decision card: "
-                               f"pacDirect {value} lets {'the editor ask before each' if value == 'ask' else 'each run'} "
+                               f"pacDirect {value} lets each run "
                                "direct pac call against the tenant (export, import, delete, settings), without the checks of "
                                "ppp export and ppp import (the right solution, no drift, a backup first); the answers "
                                f"\"pacDirect {value}\" and \"Keep the guard\". After \"pacDirect {value}\": "
@@ -232,7 +245,6 @@ def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) 
         config["pacDirect"] = value
     importlog.write_json(path, config)
     effect = {"deny": "the hook stops pac calls against the tenant outside the ppp commands (the default)",
-              "ask": "the editor asks before each pac call against the tenant outside the ppp commands",
               "allow": "pac calls against the tenant run directly, without the checks of the ppp commands"}[value]
     return [f"pacDirect {value}: {effect}.",
             "Record the user's choice with ppp new decision" + (" when it is not the default" if value == "deny" else "")
@@ -477,11 +489,9 @@ def import_package(root: Path, package: str | None = None, confirmed: bool = Fal
               "then pack again; or import anyway (--accept-drift). ppp export never replaces uncommitted work.")
         return 1
     first = importlog.never_imported(root, name, env["alias"])
-    mode, chosen = tenant.imports_of(env), env.get("imports")
-    reasons = [text for needed, text in ((env["confirmImport"] and chosen != "auto", "this project asks before each import"),
-                                         (env["inUse"] and chosen != "auto", "the solution is in productive use there"),
-                                         (mode == "card", f"the environment has the role {env['role']}" if not chosen
-                                          else "imports card: a card before each import"),
+    # imports alone decides the card before each import (tenant.imports_of); inUse only describes the environment
+    reasons = [text for needed, text in ((tenant.imports_of(env) == "card", "imports card: a card before each import"
+                                          if env.get("imports") else "a card before each import, the default"),
                                          (first, FIRST_IMPORT),
                                          (not online and not first, "the solution is not in this environment"),
                                          (bool(drift), "the tenant differs and the import overwrites it")) if needed]

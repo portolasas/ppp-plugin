@@ -10,6 +10,7 @@ or the prompt. The last checkpoint stands in the git folder (ppp-checkpoint.json
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -33,14 +34,23 @@ def _mark_path(root: Path) -> Path | None:
     return (path if path.is_absolute() else root / path) / "ppp-checkpoint.json"
 
 
+PLACEHOLDER = re.compile(r"^<[^<>]*>$")     # <one or two sentences> of the template
+
+
 def _next_step(root: Path, quick: bool) -> str:
+    """The first line of the next step, without subheadings; empty while the template's placeholder stands there (final
+    review 26.11.: the start prompt said "go on with the next step: <one or two sentences>")."""
     name = "CHANGE.md" if quick else "STATE.md"
     try:
         text = (root / name).read_text(encoding="utf-8")
     except OSError:
         return ""
     body = structure._section(text, "Current change" if quick else "Next step")
-    return next((line.strip("-* ").strip() for line in body.splitlines() if line.strip()), "")
+    for line in body.splitlines():
+        line = line.strip().strip("-* ").strip()
+        if line and not line.startswith("#"):
+            return "" if PLACEHOLDER.match(line) else line
+    return ""
 
 
 def _first_package_done(root: Path) -> bool:
@@ -87,7 +97,12 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None)
             except ToolError as ex:
                 out.append(f"BACKUP FAILED: {ex}")
                 code = 1
-    step = _next_step(root, quick) or f"the next step in {state}"
+    step = _next_step(root, quick)
+    if not step:
+        out.append(f"NOTE: {state} names no next step yet (the template's text stands there): write it under "
+                   f"\"{'Current change' if quick else 'Next step'}\", commit, then ppp checkpoint again; the start prompt "
+                   "takes it from there.")
+        step = f"the next step in {state}"
     if kind in ("clarify", "plan") and mode == "small":
         out.append(f"NO CARD: mode small runs from intake to the first package in this one chat. Say in one line what was "
                    f"reached, then go on: {step}")
@@ -108,6 +123,10 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None)
     if mark_path is not None and code == 0:
         head = gitutil.git(root, "rev-parse", "--verify", "HEAD", check=False).decode().strip()
         if head:
-            mark_path.write_text(json.dumps({"commit": head, "time": f"{(now or datetime.now()):%Y-%m-%d %H:%M}",
-                                             "after": kind}) + "\n", encoding="utf-8")
+            try:
+                mark_path.write_text(json.dumps({"commit": head, "time": f"{(now or datetime.now()):%Y-%m-%d %H:%M}",
+                                                 "after": kind}) + "\n", encoding="utf-8")
+            except OSError as ex:   # the checkpoint holds all the same; only the next one cannot compare (final review 26.11.)
+                out.append(f"NOTE: the mark of this checkpoint could not be written ({ex}); the next ppp checkpoint "
+                           f"cannot tell whether {state} changed.")
     return code, out

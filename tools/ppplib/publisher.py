@@ -253,7 +253,7 @@ def create(root: Path, name: str | None, confirmed: bool, wait: float, transfer:
               + ("them by hand: first the solution, then the publisher" if new else "it by hand")
               + (f"; project.json gets {name} as the transfer solution" if adding else "")
               + "; and the answers \"Create\" and \"Not now\". After \"Create\": the same command with --confirmed.")
-    if not cards.confirm(card, confirmed):       # always, whatever confirmImport says (A.5)
+    if not cards.confirm(card, confirmed):       # always, whatever imports says (A.5)
         for line in warnings:
             print(line)
         return 1

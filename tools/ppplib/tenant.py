@@ -211,9 +211,9 @@ def run(url: str | None, args: list[str], timeout: float = 600, *, guarded: bool
 
 # ------------------------------------------------------------------ the project's environment
 def environment(root: Path, alias: str | None = None) -> dict:
-    """The environment a connected project works in: alias, url, role, inUse, confirmImport (VERBUNDEN VB-1, VB-11).
-    With alias the environment of environments/<alias>.json instead, a move target say (ERWEITERUNGEN C.2); its
-    confirmImport is the project's. own: it is the project's environment."""
+    """The environment a connected project works in: alias, url, role, inUse, imports (VERBUNDEN VB-1, VB-11), and
+    confirmImport of an older project.json, which only imports_of reads. With alias the environment of
+    environments/<alias>.json instead, a move target say (ERWEITERUNGEN C.2). own: it is the project's environment."""
     config = load_config(root)
     own = config.get("environment")
     if alias is None:
@@ -238,27 +238,42 @@ def environment(root: Path, alias: str | None = None) -> dict:
     if not url:
         raise ToolError(f"environments/{alias}.json has no environmentUrl yet: run ppp connect.")
     return {"alias": alias, "name": data.get("name") or alias, "url": url, "role": data.get("role"), "inUse": bool(data.get("inUse")),
-            "confirmImport": config.get("confirmImport", True), "imports": data.get("imports"), "data": data, "path": path,
-            "own": alias == own}
+            "confirmImport": config.get("confirmImport"), "imports": data.get("imports"), CARRIED: data.get(CARRIED),
+            "data": data, "path": path, "own": alias == own}
 
 
 # What ppp may do in an environment, chosen by the user; the role only says what the environment is for (user, 26.11.,
 # LEITPLANKEN L-4: the pilot honestly named Citizen Developments production and was locked out).
 IMPORTS = ("card", "auto", "never")
-PAC_DIRECT = ("deny", "ask", "allow")   # project.json pacDirect, the same in hooks/ppp_hook.py (which imports no ppplib)
+# an imports auto ppp carried over from confirmImport false (or the hidden --confirm-import no) carries this mark: it
+# keeps the rule of before when the environment later becomes test, production or in use; a choice of the user with
+# --imports removes it (final review 27.11.)
+CARRIED = "importsFrom"
+PAC_DIRECT = ("deny", "allow")   # project.json pacDirect, the same in hooks/ppp_hook.py (which imports no ppplib)
+# ask is gone since the probe of 27.11.: the agents view of VS Code ran pac without asking, so ask meant allow
+# there; a project.json that still says ask counts as deny (ppp check warns, structure)
 
 
-def imports_of(env: dict) -> str:
-    """card: a card before each import (the default for the roles test and production); auto: a card only where the
-    import itself asks (first import, drift, a new solution), not for confirmImport or inUse; never: ppp only reads
-    there. A value ppp does not know counts as never, so a typo never opens an environment (review 26.11.);
-    ppp check names it."""
+def imports_of(env: dict, config: dict | None = None) -> str:
+    """The one field the card before an import follows: imports in environments/<alias>.json (LEITPLANKEN, "Was kann
+    weg?", 26.11.). card: a card before each import, the default for every role; auto: a card only where the import
+    itself asks (first import, drift, a new solution); never: ppp only reads there. A value ppp does not know counts as
+    never, so a typo never opens an environment (review 26.11.); ppp check names it. inUse only describes the
+    environment. One exception keeps a project of before as it was until ppp connect moves its choice into the file:
+    without imports, confirmImport false in project.json (config, else the confirmImport the env carries) on an
+    environment not in productive use and with a role other than test and production reads as auto."""
     value = env.get("imports")
     if value in IMPORTS:
+        if value == "auto" and env.get(CARRIED) == "confirmImport" and (env.get("inUse")
+                                                                         or env.get("role") in ("test", "production")):
+            return "card"   # carried over from confirmImport false: as in 0.28.3, test, production and use bring the card
         return value
     if value is not None:
         return "never"
-    return "card" if env.get("role") in ("test", "production") else "auto"
+    legacy = (config if config is not None else env).get("confirmImport") is False
+    if legacy and not env.get("inUse") and env.get("role") not in ("test", "production"):
+        return "auto"
+    return "card"
 
 
 def imports_command(env: dict, value: str = "card") -> str:

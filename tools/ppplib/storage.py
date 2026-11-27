@@ -12,6 +12,8 @@ a bundle into a new folder and never overwrites (AB-8). Git prints localized mes
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -413,11 +415,51 @@ def kept_material(root: Path) -> list[str]:
 
 
 
-def move(root: Path, target: Path, now: datetime | None = None) -> list[str]:
+def _inner_worktrees(root: Path) -> list[str]:
+    """The linked worktrees inside the project folder, relative to it (such as .claude/worktrees/x): ppp move copies
+    them along, so their new place is known before the move (final review 27.11.)."""
+    listed = gitutil.git(root, "worktree", "list", "--porcelain", check=False).decode("utf-8", "replace")
+    paths = [Path(line[9:]).resolve() for line in listed.splitlines() if line.startswith("worktree ")][1:]
+    return [p.relative_to(root).as_posix() for p in paths if root in p.parents]
+
+
+def _repair_worktrees(target: Path, inner: list[str] | None = None) -> list[str]:
+    """After ppp move: a project with linked worktrees, or one that is a linked worktree itself. git worktree repair in
+    the new folder points the links at it again (probe 27.11.: the linked worktree said "not a git repository" after the
+    move; a moved worktree would be pruned from its main repository and lose its history there). A worktree inside the
+    project came along with it: repair gets its new place, so both directions hold."""
+    dot = target / ".git"
+    if not (dot.is_file() or (dot / "worktrees").is_dir()):
+        return []
+    try:
+        gitutil.git(target, "worktree", "repair", *[str(target / rel) for rel in inner or []])
+    except ToolError as ex:
+        return [f"WARNING: the git worktrees of this project still point to the old folder ({ex}). Run git worktree repair "
+                f"in {target} before working in them."]
+    if dot.is_file():
+        common = gitutil.git(target, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False).decode().strip()
+        return [f"This folder is a linked worktree of {Path(common).parent if common else 'another repository'}; "
+                "git worktree repair told it the new place."]
+    listed = gitutil.git(target, "worktree", "list", "--porcelain", check=False).decode("utf-8", "replace")
+    others = [line[9:] for line in listed.splitlines() if line.startswith("worktree ")][1:]
+    return [f"The linked worktrees point to the new folder again (git worktree repair): {', '.join(others)}."] if others else []
+
+
+def _plain(name: str) -> str:
+    """A folder or project name to compare: Reinigungsübersicht and Reinigungsuebersicht are one."""
+    name = name.casefold()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
+        name = name.replace(a, b)
+    return re.sub(r"[^a-z0-9]", "", name)
+
+
+def move(root: Path, target: Path, now: datetime | None = None, confirmed: bool | str | None = None) -> list[str]:
     """Move a project with its whole history and its local files into another folder (ppp move): copy, check that the
     copy has the same commit and nothing uncommitted, keep the material already in the target outside git, enter the
-    new folder in the register, then rename the old folder to <name>.verschoben-<date> so no one works on in it."""
-    from . import agent, registry, team
+    new folder in the register, then rename the old folder to <name>.verschoben-<date> so no one works on in it.
+    An empty folder that is there already and has another name than the project may be the folder of all projects:
+    a card first (final review 26.11.)."""
+    from . import agent, cards, registry, team
     from .solution import remove_tree
     root = root.resolve()
     target = target.expanduser().resolve()
@@ -429,9 +471,23 @@ def move(root: Path, target: Path, now: datetime | None = None) -> list[str]:
     broad = broad_problem(target)
     if broad:   # the folder of all projects holds one folder per project (user, 26.11.)
         raise ToolError(f"{broad}. Name the project's own folder: ppp move \"{target / root.name}\".")
+    names = {_plain(root.name), _plain(str(load_config(root).get("name") or ""))} - {""}
+    empty = target.is_dir() and not any(not (p.name.startswith(".") or SCRATCH.search(p.name)) for p in target.iterdir())
+    if empty and _plain(target.name) not in names:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = cards.confirm(f"CONFIRM FIRST (an empty folder with another name than the project): ppp move makes {target} "
+                               f"itself the project's folder, it creates no folder inside it. If {target.name} is meant as "
+                               f"the folder of all projects, the project needs its own folder in it, such as "
+                               f"{target / root.name}. Show a decision card with the answers \"{target.name} itself\" and "
+                               f"\"A folder {root.name} in it\". After \"{target.name} itself\": {cards.ASK}; after the "
+                               f"other: ppp move \"{target / root.name}\".", confirmed, [str(target)])
+        if not ok:
+            return out.getvalue().rstrip("\n").splitlines()
     if not gitutil.is_repo(root):
         raise ToolError("Not a git repository: ppp move moves a project with its history.")
     head = _head(root)
+    inner = _inner_worktrees(root)
     dirty = uncommitted(root)
     if dirty:
         raise ToolError(f"{len(dirty)} uncommitted changes, e.g. {dirty[0].strip()}. Commit them first, then move.")
@@ -527,6 +583,7 @@ def move(root: Path, target: Path, now: datetime | None = None) -> list[str]:
     except OSError:
         out.append(f"The old folder {root} is no project any more ({RETIRED}, {MOVED_NOTE}); it could not be renamed "
                    "while it is open. Delete or rename it once the new one works.")
+    out += _repair_worktrees(target, inner)
     old_backups = root.parent / SIBLING
     if old_backups.is_dir() and old_backups != target.parent / SIBLING:
         out.append(f"Earlier backups stay in {old_backups}; new ones go to {target.parent / SIBLING}.")

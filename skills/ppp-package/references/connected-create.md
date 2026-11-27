@@ -7,7 +7,7 @@ The ordinary cycle: [connected.md](connected.md). Refusals, drift, a failed impo
 
 1. `ppp connect` printed the publisher line. `Publisher <name>: as in the settings.`, `MISSING Publisher …: ppp import --create builds the first solution with it.` and `WARNING prefix … belongs to …` are the cases; read them to the user before the card.
 2. The solution is listed in `project.json › solutions` with role `main` or `transfer`; `--create` refuses any other. A new project names its main solution at `ppp init --solution <UniqueName>`. The transfer solution is not entered by hand: `ppp import --create --solution <prefix>Transfer --transfer` (mode large only, only while the project has no transfer solution) writes it into `project.json` itself on the call with `--confirmed` and prints `project.json: <Name> added as the transfer solution; commit it with the export.`; the call that answers `CONFIRM FIRST` changes nothing in the project, and its card says that `project.json` gets the entry.
-3. `ppp import --create [--solution <Name>]` answers `CONFIRM FIRST (a new solution with its publisher)`, always, whatever `confirmImport` says.
+3. `ppp import --create [--solution <Name>]` answers `CONFIRM FIRST (a new solution with its publisher)`, always, whatever `imports` says.
 4. Card with the answers "Create" and "Not now": environment and role, solution and version, empty, the publisher with its four values and whether it is new or in the environment already, and that solution and a new publisher stay in the tenant until the user deletes them by hand (first the solution, then the publisher). After "Create": the command the line ends with, `--confirmed <code>` included.
 5. `ppp export --solution <Name>` commits the first base (with the transfer solution, the `project.json` entry too).
 
@@ -28,7 +28,7 @@ Refusals that need you:
 
 Offline, without a sign-in or when a card above says so, the card of SKILL.md step 2 stays (the portal creates solution and publisher).
 
-Done when `ppp export --solution <Name>` reports a commit. A creation brought no content: the first package import still counts as the first import of ppp into the environment and asks for its card ([connected.md](connected.md), `--confirm-import`).
+Done when `ppp export --solution <Name>` reports a commit. A creation brought no content: the first package import still counts as the first import of ppp into the environment and asks for its card ([connected.md](connected.md), `--imports`).
 
 Status: the empty package comes from the plugin's template, not from the head of an export of the same environment; an empty solution with a new publisher is observed in a test environment [B], the template itself is [O] until the first `--create` runs there. A new publisher in the default environment is [O] and stays a card. Whether the server refuses a second publisher with the same option value prefix is [O]; ppp only warns.
 
