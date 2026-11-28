@@ -22,6 +22,15 @@ def _environment(root: Path, config: dict) -> dict | None:
     return {"alias": alias, **(data if isinstance(data, dict) else {})}
 
 
+def _pac_hint() -> str:
+    """The full path of pac when the shell has none, only for pacDirect allow; never raises (the hook relies on it)."""
+    try:
+        from . import solution
+        return solution.pac_hint()
+    except Exception:  # noqa: BLE001 - a missing module or folder must not cost the session start its lines
+        return ""
+
+
 def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     """The lines, without the heading; empty for a folder that is no project."""
     from . import tenant
@@ -52,7 +61,7 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
                 "auto": "a card only on drift and the first import"}[tenant.imports_of(env, config)]
         out.append(f"Connected to {env.get('name') or env['alias']} (role {env.get('role') or 'not set'}; {card}): you run "
                    "ppp export and ppp import and show only the cards they ask for; pac against the tenant only through "
-                   "ppp commands" + (f" (pacDirect {config['pacDirect']}: the user's choice)"
+                   "ppp commands" + (f" (pacDirect {config['pacDirect']}: the user's choice{_pac_hint()})"
                                      if config.get("pacDirect") == "allow" else "") + ".")
     language = config.get("fileLanguage") or (settings or {}).get("language")
     if language:

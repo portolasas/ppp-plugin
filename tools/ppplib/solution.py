@@ -50,6 +50,24 @@ def pac() -> str:
                     "Tools and not in ~/.dotnet/tools. Install the extension or the dotnet tool.")
 
 
+def pac_off_path() -> str | None:
+    """The pac that ppp uses when the shell has none in PATH, else None: a direct call then needs the full path (probe
+    27.11.: after pacDirect allow PowerShell did not find pac, ppp found it in the extension of VS Code)."""
+    if shutil.which("pac"):
+        return None
+    try:
+        return pac()
+    except ToolError:
+        return None
+
+
+def pac_hint() -> str:
+    """The sentence for a direct pac call when the shell has no pac in PATH, else empty."""
+    path = pac_off_path()
+    quoted = (path or "").replace("'", "''")   # a quote in the path is doubled inside '…' of PowerShell
+    return f"; the shell has no pac in PATH: call it by its full path, in PowerShell & '{quoted}'" if path else ""
+
+
 def remove_tree(path: Path) -> None:
     """Remove a folder also when parts of it are read-only (OneDrive marks folders read-only on Windows)."""
     def writable(func, name, _exc):

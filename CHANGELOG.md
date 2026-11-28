@@ -2,6 +2,12 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.5 (2026-11-27)
+- Termin mit dem Piloten (27.11.): ppp check nennt bei einer Kopie aus dem Marktplatz den Weg zum Update, sobald es ein neueres Release gibt; in der Kopie des Copilot-Runtime (~/.copilot/installed-plugins), in der „Update Plugins“ nichts findet, /plugin update ppp im Chat der Agents-Ansicht
+- Mit pacDirect allow und ohne pac im PATH der Shell nennen ppp connect und die Lagezeile den vollen Pfad von pac (Bündel 2)
+- ppp setup --check: Modelle, die nach dem letzten ppp setup --models dazukamen, stehen mit Namen da und gelten nicht mehr als fehlend; der Nutzer darf sie behalten
+- Kernregeln: jedes „Skip, later“ sofort unter den offenen Fragen in STATE.md (Modus quick: Open points in CHANGE.md) (Bündel 2: offen genannt, aber nicht eingetragen)
+
 ## 0.28.4 (2026-11-27)
 - Probesitzung am Firmenrechner (27.11.): pacDirect kennt nur noch deny und allow; ask genehmigte der Host bei „allow all“ still, ein altes ask gilt als deny, ppp check warnt
 - pac-Hook: kein Fehlalarm mehr bei pac in einem Text (Commit-Nachricht, Here-Doc, Here-String); abgewiesen bleibt, was die Shell ausführt (bash -c, pwsh -Command, iex, $( ), eine Here-Doc an eine Shell, eine Zuweisung wie $r = pac …); pac allein, pac auth list und pac solution version sind lokal

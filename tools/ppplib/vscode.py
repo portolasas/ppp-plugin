@@ -397,9 +397,14 @@ def model_list_state(db: Path | None = None) -> tuple[bool, str]:
     hidden = (_read(db, "chatModelVisibility") or {}).get("hiddenModels") or []
     missing = [m for m in wanted_hidden(models, hidden) if m not in hidden]
     shown = sorted({model_name(m) for m in models if m not in hidden})
-    if missing:
-        return False, f"{len(missing)} models outside the five of ppp still shown (ppp setup --vscode)"
     waiting = "" if _listed(models) else f"; {VISIBLE[0]} not listed yet, the former default stays shown"
+    done = [m for m in wanted_hidden(models, hidden) if m in hidden]
+    if missing and len(missing) >= len(done):
+        return False, f"{len(missing)} models outside the five of ppp still shown (ppp setup --vscode)"
+    if missing:  # most are hidden already: these came after the last ppp setup --models, the user may keep them (27.11.)
+        new = sorted({model_name(m) for m in missing})
+        return True, (f"shown: {', '.join(s for s in shown if s not in new)}{waiting}; new since the last ppp setup "
+                      f"--models and shown too: {', '.join(new)} (ppp setup --models hides them, or keep them)")
     return True, "shown: " + ", ".join(shown) + waiting
 
 

@@ -246,7 +246,8 @@ def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) 
     importlog.write_json(path, config)
     effect = {"deny": "the hook stops pac calls against the tenant outside the ppp commands (the default)",
               "allow": "pac calls against the tenant run directly, without the checks of the ppp commands"}[value]
-    return [f"pacDirect {value}: {effect}.",
+    hint = solution.pac_hint() if value == "allow" else ""
+    return [f"pacDirect {value}: {effect}{hint}.",
             "Record the user's choice with ppp new decision" + (" when it is not the default" if value == "deny" else "")
             + ", then commit project.json."]
 

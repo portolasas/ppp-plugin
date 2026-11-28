@@ -798,7 +798,7 @@ def cmd_check(a) -> int:
     if rules:
         print(rules, flush=True)
     registry.note(root)  # the register of this computer (HOME HO-3)
-    update = agent.update_clone()
+    update = agent.update_clone() or agent.update_copy()  # a clone pulls, a copy names its way (pilot 27.11.)
     rep = structure.check(root, update, agent.agent_note(),
                           settings_publisher=(agent.publisher_of(agent.read_settings()) or {}).get("uniqueName"))
     for level, message in connected.check_lines(root):  # a connected project: does the tenant still have what the project has?

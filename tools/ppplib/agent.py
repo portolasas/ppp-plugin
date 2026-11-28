@@ -268,6 +268,54 @@ def update_clone(timeout: float = 10) -> str | None:
             "Tell the user: in VS Code 'Developer: Reload Window' brings the new agent, skills and hooks")
 
 
+RELEASES = "https://github.com/portolasas/ppp-plugin.git"
+
+
+def _semver(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", text)[:3])
+
+
+def latest_release(timeout: float = 5) -> str | None:
+    """The newest vX.Y.Z tag of the release repo (git ls-remote, no login); None offline or without an answer."""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+    try:
+        out = subprocess.run(["git", "ls-remote", "--tags", "--refs", RELEASES], env=env, capture_output=True,
+                             text=True, timeout=timeout).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    versions = [tuple(int(n) for n in m.groups()) for m in re.finditer(r"refs/tags/v(\d+)\.(\d+)\.(\d+)$", out, re.M)]
+    return ".".join(map(str, max(versions))) if versions else None
+
+
+def update_way(plugin: Path = PLUGIN) -> str:
+    """How the user updates the copy of the plugin this tool runs from, by where it lies."""
+    where = str(plugin).lower().replace("\\", "/")
+    # the copy of the Copilot runtime, also its mirror agentPlugins/file-…-copilot-installed-plugins-… of VS Code 1.146:
+    # "Update Plugins" does not reach it (pilot 27.11., review)
+    if "installed-plugins" in where:
+        return ("type /plugin update ppp in a chat of the Agents view, then 'Developer: Reload Window' (this copy lies in "
+                "~/.copilot/installed-plugins, where 'Update Plugins' of VS Code finds no new version)")
+    if "agentplugins" in where or "agent-plugins" in where:
+        return ("'Update Plugins' in the Extensions view of VS Code (search @agentPlugins), then 'Developer: Reload "
+                "Window'")
+    if "/.claude/" in where:
+        return "in Claude Code /plugin marketplace update ppp, /plugin uninstall ppp@ppp, /plugin install ppp@ppp"
+    return "update ppp as its README says (Updates)"
+
+
+def update_copy(timeout: float = 5, latest=latest_release, plugin: Path = PLUGIN) -> str | None:
+    """ppp check: a copy of the plugin from the marketplace (no clone) older than the newest release names the way to
+    update it. Pilot 27.11.: the copy of the Copilot runtime stayed on 0.27.x, 'Update Plugins' found nothing, and only
+    /plugin update ppp in the chat brought 0.28.4. Silent offline, in a clone (update_clone does that) and with
+    PPP_NO_FETCH=1 (tests)."""
+    if os.environ.get("PPP_NO_FETCH") or (plugin.parent / ".git").exists() or not shutil.which("git"):
+        return None
+    newest = latest(timeout)
+    if not newest or _semver(newest) <= _semver(VERSION):
+        return None
+    return f"S ppp {VERSION} is older than the release {newest}; tell the user how to update: {update_way(plugin)}"
+
+
 def read_settings() -> dict | None:
     try:
         return json.loads(SETTINGS.read_text(encoding="utf-8"))
