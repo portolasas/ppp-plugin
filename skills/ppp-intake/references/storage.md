@@ -29,7 +29,7 @@
 
 ## Team folder
 A team shares a synced folder, such as a SharePoint library: `ppp settings --team <folder> --person <name>` (ppp repository `entwurf/HOME.md`). The work stays in a folder outside it.
-- **Share a project** when the user wants it: `ppp team share` answers `CONFIRM FIRST`, which is a decision card with "Share" and "Not now"; then the command with the code it names, and commit `project.json`.
+- **Share a project** when the user wants it: `ppp projects --share` answers `CONFIRM FIRST`, which is a decision card with "Share" and "Not now"; then the command with the code it names, and commit `project.json`.
 - **A shared local project** backs up into the team folder under the person's name (`ppp backup`). A colleague takes it over with `ppp restore "<team folder>/projects/<prefix>-<id>" <new folder>`. One person works on it at a time: back up before handing over.
 - **A shared project with a remote** notes only who works on it and what proved itself; a colleague clones the remote.
 - **`ppp check` prints `S team:`** with who else is on the project. An error there means a colleague holds a newer state: show the card the line names before any further work.

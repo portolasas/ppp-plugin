@@ -1,7 +1,7 @@
 # Designing lists
 
 ## Columns
-- **Internal names** without umlauts, spaces or special characters. The first name at creation becomes the internal name and cannot change; the display name can. [D] `ppp schema` checks the names.
+- **Internal names** without umlauts, spaces or special characters. The first name at creation becomes the internal name and cannot change; the display name can. [D] `ppp setupflow --check` checks the names.
 - **Relations through text or number keys** instead of lookup or person columns when apps or flows filter on them (delegation, threshold, lookup limit per view). [D]
 - **JSON snapshots** in multi-line **plain text** columns (`RichText="FALSE"`), compact keys, well below the limit of about 63,000 characters. [D]
 - Multi-line text is unsuitable for emptiness checks in a filter query; keep a Yes/No or choice flag (e.g. `HatFehler`). [B]

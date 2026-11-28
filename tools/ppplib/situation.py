@@ -66,7 +66,8 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     language = config.get("fileLanguage") or (settings or {}).get("language")
     if language:
         out.append(f"Files for people in {language}"
-                   + (f", handbook and training in {config['handbookLanguage']}" if config.get("handbookLanguage") else "")
+                   + (f", handbook and training in {config['handbookLanguage']}"
+                      if config.get("handbookLanguage") and config.get("handbookLanguage") != language else "")
                    + "; code, identifiers and template headings in English.")
     modules = [m for m in config.get("modules") or [] if isinstance(m, str)]
     if modules:

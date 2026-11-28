@@ -2,7 +2,7 @@
 project.json names an environment. Then ppp fetches the export and imports the package itself, each import only after
 its checks, and reads the result from the server instead of asking the user for it.
 
-exchange/tenant/ (not in git, left alone by ppp tidy) holds what no commit can rebuild: per solution the backup
+exchange/tenant/ (not in git, left alone by ppp archive) holds what no commit can rebuild: per solution the backup
 before_<version>.zip taken before an import, imports.jsonl with every import and how it ended (and, after an import,
 the mark of the ppp export that took the tenant's state over), and times.jsonl with the duration of every export that
 came to an end (an import's duration stands in imports.jsonl).
@@ -118,8 +118,8 @@ def need_role(env: dict) -> None:
 
 
 # ------------------------------------------------------------------ ppp connect
-def connect(root: Path, name: str | None = None, role: str | None = None, in_use: bool | None = None,
-            off: bool = False, imports: str | None = None, legacy_no: bool = False) -> list[str]:
+def connect(root: Path, name: str | None = None, role: str | None = None, *, off: bool = False,
+            imports: str | None = None) -> list[str]:
     """Connect the project to an environment by its display name, or refresh the connection it has: find the
     environment in the tenant, write its address, role and use into environments/<alias>.json and the alias into
     project.json, and say which solutions of the project are online (VERBUNDEN VB-2, VB-3, VB-11). The role comes from
@@ -171,15 +171,14 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
         if hit:
             s["uniqueName"] = hit["name"]
             renamed.append(f"{given} -> {hit['name']}")
-    used = bool(old.get("inUse", False)) if in_use is None else in_use
-    # confirmImport false of before moves into the file as imports auto; anything else is the default card. The hidden
-    # --confirm-import no counts as that false, with the role and use the environment has now (final review 27.11.)
-    legacy = {**config, "confirmImport": False} if legacy_no else config
-    carried = not imports and "imports" not in old and tenant.imports_of({"role": role, "inUse": used}, legacy) == "auto"
+    # inUse is written no more since 0.28.6 (WAS_KANN_WEG): a file that has it keeps it, the carried auto below reads it
+    used = bool(old.get("inUse", False))
+    # confirmImport false of before moves into the file as imports auto; anything else is the default card
+    carried = not imports and "imports" not in old and tenant.imports_of({"role": role, "inUse": used}, config) == "auto"
     imports = imports or ("auto" if carried else None)
     # a value given or carried now replaces imports and its mark; without one both stay as they are
     drop = ("name", "environmentUrl", "role", "inUse", *(("imports", tenant.CARRIED) if imports else ()))
-    data = {"name": found["name"], "environmentUrl": found["url"], "role": role, "inUse": used,
+    data = {"name": found["name"], "environmentUrl": found["url"], "role": role, **({"inUse": used} if "inUse" in old else {}),
             **({"imports": imports} if imports else {}), **({tenant.CARRIED: "confirmImport"} if carried else {}),
             **{k: v for k, v in old.items() if k not in drop}}
     importlog.write_json(file, data)
@@ -191,9 +190,9 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
             new["environment"] = alias
     new.setdefault("environment", alias)
     importlog.write_json(path, new)
-    env = {"inUse": data["inUse"], "role": role, "imports": data.get("imports"), tenant.CARRIED: data.get(tenant.CARRIED)}
-    lines = [f"Connected to {found['name']}: environments/{alias}.json with its address, role {role}, "
-             + ("in productive use" if data["inUse"] else "not in productive use") + f"; card before each import: {_card(env)}.",
+    env = {"inUse": used, "role": role, "imports": data.get("imports"), tenant.CARRIED: data.get(tenant.CARRIED)}
+    lines = [f"Connected to {found['name']}: environments/{alias}.json with its address, role {role}"
+             + (", in productive use" if used else "") + f"; card before each import: {_card(env)}.",
              importlog.usual_line(root, alias)]
     if "confirmImport" in config:
         lines.append(f"confirmImport removed from project.json: the card before an import follows imports in environments/{alias}.json "
@@ -205,11 +204,7 @@ def connect(root: Path, name: str | None = None, role: str | None = None, in_use
         there = online.get(str(s.get("uniqueName", "")).lower())
         lines.append(f"  {s.get('uniqueName')} ({s.get('role')}): " + (f"online {there['version']}" + (", managed" if there["managed"] else "")
                                                                     if there else "not in this environment yet"))
-    if legacy_no and not carried:
-        lines.append(f"--confirm-import no of before: {alias} has the role {role}" + (", in productive use" if used else "")
-                     + (", and its own imports" if "imports" in old else "") + ", so the card stays as before. "
-                     "--imports auto drops it, the user's choice after a card.")
-    if data.get("imports") and data["imports"] != "card" and not (carried and not legacy_no):
+    if data.get("imports") and data["imports"] != "card" and not carried:
         lines.append(f"imports {data['imports']} differs from the default for role {role} (card, the same for every role): "
                      "record the user's choice with ppp new decision (LEITPLANKEN L-3).")
     elif role == "production" and not data.get("imports"):

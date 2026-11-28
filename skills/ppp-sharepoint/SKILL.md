@@ -17,7 +17,7 @@ Status per statement: **[B]** observed in the tenant, **[D]** documentation, not
 | Topic | File |
 |---|---|
 | Designing lists, field XML, indexes and threshold, permissions, evidence by "CSV with schema" | [references/lists.md](references/lists.md) |
-| `schema.json`, `ppp schema`, `ppp setupflow`, phases, tests of the setup flow | [references/setup-flow.md](references/setup-flow.md) |
+| `schema.json`, `ppp setupflow` (and `--check`), phases, tests of the setup flow | [references/setup-flow.md](references/setup-flow.md) |
 | REST write patterns: MERGE, ETag, run ID, reading the schema | [references/rest.md](references/rest.md) |
 
 Reading items and files from flows (Get item, Get file content, file triggers): skill ppp-power-automate, `references/sharepoint-connector.md`. Delegation in apps: skill ppp-power-apps.

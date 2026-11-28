@@ -7,7 +7,7 @@ Paste once into `App.Formulas`; afterwards every control references tokens, neve
 Values below are for Boehringer Ingelheim (from `marken/boehringer-ingelheim/tokens.json`).
 **Notation:** the block below is en-US. The formula bar needs the user's Studio notation – de-DE:
 `,` → `;` inside records/arguments and `;` → `;;` after each formula (skill ppp-power-apps). In ppp projects keep
-the en-US block in `components/power-apps/theme/` and create the de-DE variant with `ppp formulas`; YAML screens stay en-US.
+the en-US block in `components/power-apps/theme/` and create the de-DE variant with `ppp canvas --de`; YAML screens stay en-US.
 
 ```
 BIColor = {

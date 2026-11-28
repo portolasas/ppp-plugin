@@ -32,7 +32,7 @@ Done when it reports a commit or "Same content as the last commit."
 Done when `ppp export` after `IMPORTED` reports "Same content as the last commit." or an explicable diff.
 
 ## Backup
-Before each import the tenant's state is saved as `exchange/tenant/<Name>/before_<version>.zip` until the next import (`imports.jsonl` logs imports). `ppp tidy` leaves `exchange/tenant/` alone. Back: "Restore" in [connected-trouble.md](connected-trouble.md).
+Before each import the tenant's state is saved as `exchange/tenant/<Name>/before_<version>.zip` until the next import (`imports.jsonl` logs imports). `ppp archive` leaves `exchange/tenant/` alone when it tidies `exchange/`. Back: "Restore" in [connected-trouble.md](connected-trouble.md).
 
 ## Reading the tenant
 `ppp tenant`, `ppp connect` show "Usual here: export about …, import about … (a whole ppp import up to IMPORTED, checks and backup included)"; `ppp tenant` also shows versions against the project, flows that are off, references without or with a broken connection. `--log` adds the last import's record, `--values` variable values (on request), `--write` saves bindings and switches in `environments/<alias>.json`.
@@ -40,11 +40,11 @@ Before each import the tenant's state is saved as `exchange/tenant/<Name>/before
 `ppp runs [<flow>] [--hours <n>] [--failed]` lists the runs of the project's flows: start (UTC), status, and code and error text of a failed run [B]. Read it before a card asks for a run's status or error; a run shows up 3 to 5 minutes after its start. It knows the run, not its actions: a run that ended `Succeeded` with a wrong result had its failure handled by a Catch, and what an action took and returned is in the run export (card).
 
 ## Setting the connection
-- `ppp connect "<environment name>" --role <development|test|production> --in-use <yes|no> --imports <card|auto|never>` finds the environment by its exact display name (similar names are suggested) and writes its address into `environments/<alias>.json`; without a name it refreshes; `--off`: offline. Its line on the publisher: [connected-create.md](connected-create.md), "Create a solution".
+- `ppp connect "<environment name>" --role <development|test|production> --imports <card|auto|never>` finds the environment by its exact display name (similar names are suggested) and writes its address into `environments/<alias>.json`; without a name it refreshes; `--off`: offline. Its line on the publisher: [connected-create.md](connected-create.md), "Create a solution".
 - An environment of role `test` or `production` can be the target of a move: `ppp connect "<name>" --role <test|production> --target` connects a second one and leaves `project.json` as it is: [connected-move.md](connected-move.md).
 - pac does not name an environment's role: the first `ppp connect` needs `--role`, then the file's role counts.
 - The role says what an environment is for; `--imports` what ppp may do there, the user's choice: `card` (before every import; the default for every role), `auto` (a card only on drift, the first import and a new solution) or `never` (ppp only reads). Working directly in a production environment such as Citizen Developments is the user's free choice. Against the default: name the risk once, set it, record it with `ppp new decision`, ask no more.
-- `imports` alone sets the card before an import; `--in-use` only describes the environment.
+- `imports` alone sets the card before an import, whatever the role.
 - Addresses and IDs stay in `environments/`, out of lessons, skills, chat.
 
 ## What stays with the user

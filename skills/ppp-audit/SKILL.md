@@ -8,7 +8,7 @@ description: Independent audit of the plan or of a package proposal by a read-on
 A second reader checks the work before the user confirms it. The auditor sees only the files, never this chat, and is never weaker than the chat's model; where it can, it runs on the other model family, so it does not share your blind spots. One round per object; a second round only when the user asks for it.
 
 ## 1. Collect the files
-- **Plan** (ppp-plan): `ROADMAP.md`, every file in `specs/` and `decisions/`, `inputs/README.md`, the section "Open questions and assumptions to confirm" of `STATE.md`.
+- **Plan** (ppp-clarify, planning): `ROADMAP.md`, every file in `specs/` and `decisions/`, `inputs/README.md`, the section "Open questions and assumptions to confirm" of `STATE.md`.
 - **Package** (ppp-package step 1): the folder `changes/NNN-name/`, the files in `specs/` it changes, the notes in `STATE.md` under "Manual changes in the tenant", and the descriptions in `components/` of the flows, lists and screens in its scope.
 - **Quick change** (ppp-quick step 3): `CHANGE.md` (its current change and the manual changes in the tenant) and the flows, screens or report the change touches.
 

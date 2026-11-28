@@ -18,5 +18,5 @@ Replacing a pasted screen: delete the old screen first, or paste under a new nam
   |---|---|---|---|
   | de-DE | `;` | `;;` | `,` |
   | en-US | `,` | `;` | `.` |
-- Converting en-US to de-DE, outside strings, 'identifiers' and comments, in this order: `;` to `;;`, `,` to `;`, `.` to `,` only between digits. Keep one en-US source and produce de-DE with `ppp formulas` (or `pfx.nach_de` in a generator). [B]
+- Converting en-US to de-DE, outside strings, 'identifiers' and comments, in this order: `;` to `;;`, `,` to `;`, `.` to `,` only between digits. Keep one en-US source and produce de-DE with `ppp canvas --de` (or `pfx.nach_de` in a generator). [B]
 - Every instruction names the notation: "formula (de-DE, into the formula bar of <control>.<property>)".

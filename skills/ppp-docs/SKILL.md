@@ -5,7 +5,7 @@ description: Documents for people outside development - handbook, training, Six 
 
 # Documents for people
 
-The technical documentation is the project structure itself (`README.md`, `specs/`, the READMEs in `components/`, `decisions/`); keep it current per package. This skill covers what end users, trainers and the business read. These documents are in the language of the end users (`handbookLanguage` in `project.json`).
+The technical documentation is the project structure itself (`README.md`, `specs/`, the READMEs in `components/`, `decisions/`); keep it current per package. This skill covers what end users, trainers and the business read. These documents are in the language of the end users: `fileLanguage` in `project.json`; only when the handbook needs another language than the other files, `handbookLanguage` beside it, set after a card.
 
 ## Handbook (`docs/handbook/`)
 0. **Format first**: before the first document for users is built, read `trainingFormat` in `project.json`. Missing: a decision card "Which documents should the users get?" with `word` (handbook, quick guide and exercise sheet per role in Word), `powerpoint` (handbook per role in Word; quick guide and exercises go into a training deck per role in PowerPoint, no Word quick guide or exercise sheet; needs the plugin bi-design) and `both` (all of it); recommend `both` when bi-design is installed and the users get a training, else `word`. Save the answer as `"trainingFormat"` in `project.json`; it decides what steps 4, 6 and 9 build. The handbook itself stays a Word file in every format.

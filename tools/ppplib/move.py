@@ -108,14 +108,17 @@ def _values_in(package: Path) -> set[str]:
 
 
 # ------------------------------------------------------------------ ppp connect --target
-def connect_target(root: Path, name: str, in_use: bool | None, role: str = "test", imports: str | None = None) -> list[str]:
-    """ppp connect "<Name>" --role test|production --target [--in-use yes|no] [--imports card|auto|never]
+def connect_target(root: Path, name: str, *, role: str = "test", imports: str | None = None) -> list[str]:
+    """ppp connect "<Name>" --role test|production --target [--imports card|auto|never]
     (ERWEITERUNGEN C.1, LEITPLANKEN L-4): find the environment by its display name and write only
-    environments/<target>.json (name, environmentUrl, role, inUse, imports when given; other fields stay); project.json
+    environments/<target>.json (name, environmentUrl, role, imports when given; other fields stay, inUse of before
+    too); project.json
     keeps its environment. Returns the lines: Connected as move target, the solutions of the project
     there, the publisher line (publisher.connect_lines), the connections per connector, Next. Refused: a file of this
     alias with imports never, unless --imports changes it, or with another address (its bindings and values belong to
     that environment), and any other file in environments/ that names this address with imports never."""
+    if role not in ("test", "production"):    # a move target without a role would lose the card of a carried auto
+        raise ToolError("A move target needs the role test or production.")
     if imports is not None and imports not in tenant.IMPORTS:
         raise ToolError(f"--imports must be one of {', '.join(tenant.IMPORTS)}")
     own = _project_env(root)       # a move needs the project's environment: its export is what moves
@@ -134,7 +137,7 @@ def connect_target(root: Path, name: str, in_use: bool | None, role: str = "test
                         "to that environment and must be set anew. Check the file, or remove it, then ppp connect --target again.")
     _never_read_only(root, found["url"], found["name"], skip=alias)
     data = {"name": found["name"], "environmentUrl": found["url"], "role": role, "type": found.get("type") or "",
-            "inUse": bool(old.get("inUse", False)) if in_use is None else in_use,
+            **({"inUse": bool(old["inUse"])} if "inUse" in old else {}),
             **({"imports": imports} if imports else {}),
             **{k: v for k, v in old.items() if k not in ("name", "environmentUrl", "role", "type", "inUse",
                                                          *(("imports", tenant.CARRIED) if imports else ()))}}

@@ -28,7 +28,7 @@ The keys stay those of the former `listen_definition.json` (German keys, kept so
 - `setup` (each part optional): `laufListe` with the fields Art, Status, Modus, Start, Ende, Ergebnis, Meldung gets one entry per run; `versionEinstellung` (fields Wert, Beschreibung) receives the `schemaVersion`; `ersterAdmin` (fields Rolle, Aktiv) enters the caller as first admin while no active admin exists.
 - Large master data from a migration (hundreds of rows) may go into the setup flow like any start values (`daten`); a separate flow reading files and an import by the user are the alternatives. The user chooses on a decision card; the setup flow is the simplest, one flow fewer.
 
-`ppp schema` checks the file: names, Name/StaticName, types, CHOICES and `werte`, prefix, start values against the fields, the fields the setup parts need.
+`ppp setupflow --check` checks the file (and `ppp setupflow` before it writes): names, Name/StaticName, types, CHOICES and `werte`, prefix, start values against the fields, the fields the setup parts need.
 
 ## Build the flow
 1. Scaffold by the user (tenant-step card): instant flow `<prefix>_Setup` with a text input **Phase**, one "Send an HTTP request to SharePoint" whose Site Address is the environment variable of the site, and "Respond to a PowerApp or flow" with one text output **ergebnis**. Export, `ppp unpack`.

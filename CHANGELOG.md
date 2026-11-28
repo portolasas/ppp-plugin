@@ -2,6 +2,12 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.6 (2026-11-28)
+- Was kann weg? (Nutzer 28.11., entwurf/WAS_KANN_WEG.md): 34 statt 39 Befehle. ppp formulas geht in ppp canvas --de auf, ppp schema in ppp setupflow --check, ppp tidy in ppp archive (archiviert das Paket und räumt exchange/ auf; --leftovers für Reste; nicht, solange ein anderes Paket aktiv ist), ppp team share in ppp projects --share; ppp usage ist ein Entwicklerwerkzeug im Repo (tools/usage.py). Ein alter Name nennt den neuen Weg und endet mit 2
+- Felder: inUse und die versteckte Option --confirm-import schreibt ppp nicht mehr (--in-use entfällt); alte Dateien liest ppp wie bisher, auch die übernommene Karte vor dem Import (importsFrom)
+- Eine Sprache: ppp init --language setzt fileLanguage, auch für Handbuch und Schulung (Vorgabe: die Chatsprache, sonst de); handbookLanguage nur noch, wenn das Handbuch eine andere Sprache braucht, von Hand
+- Skills: 17 statt 19. ppp-plan geht in ppp-clarify auf (Abschnitt Planning), ppp-sessions entfällt (die Hilfe von ppp sessions trägt den Ablauf)
+
 ## 0.28.5 (2026-11-27)
 - Termin mit dem Piloten (27.11.): ppp check nennt bei einer Kopie aus dem Marktplatz den Weg zum Update, sobald es ein neueres Release gibt; in der Kopie des Copilot-Runtime (~/.copilot/installed-plugins), in der „Update Plugins“ nichts findet, /plugin update ppp im Chat der Agents-Ansicht
 - Mit pacDirect allow und ohne pac im PATH der Shell nennen ppp connect und die Lagezeile den vollen Pfad von pac (Bündel 2)

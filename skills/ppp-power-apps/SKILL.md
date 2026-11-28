@@ -9,7 +9,7 @@ Status per statement: **[B]** observed in the tenant, **[D]** documentation, not
 
 ## Always
 1. Screens reach the app as YAML by "paste code"; the `.msapp` in a solution is never edited, the app is not in the package (A-7). [B]
-2. YAML formulas in en-US; formula bar and App.Formulas in the user's Studio notation, de-DE from `ppp formulas`. Every instruction names the notation. [B]
+2. YAML formulas in en-US; formula bar and App.Formulas in the user's Studio notation, de-DE from `ppp canvas --de`. Every instruction names the notation. [B]
 3. Control versions only from a probe (`versionen.py`), never guessed. [B]
 4. Colours only through theme roles (`BIRole`, `BIColor`, `BIFont`, `BISize` in App.Formulas; brand values from the skill bi-designer). [B]
 5. Before a screen goes to the user: `ppp canvas` ends with RESULT: OK, every warning explained.

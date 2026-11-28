@@ -53,11 +53,15 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
+class NothingToTidy(ToolError):
+    """exchange/ holds no package of the package solution (or there is no exchange/): ppp archive goes on."""
+
+
 def tidy(root: Path, keep: list[str] | None = None, dry_run: bool = False) -> list[str]:
     exchange = root / "exchange"
     archive = exchange / "archive"
     if not exchange.is_dir():
-        raise ToolError(f"No exchange/ in {root}.")
+        raise NothingToTidy(f"no exchange/ in {root}.")
     entries = sorted(p for p in exchange.iterdir() if not p.name.startswith(".") and p.name not in UNTOUCHED)
     packages, exports, reports, other = {}, {}, {}, []
     for p in entries:
@@ -91,8 +95,8 @@ def tidy(root: Path, keep: list[str] | None = None, dry_run: bool = False) -> li
         name = package_solution(load_config(root))
         own =[(version, stem) for stem, (unique, version, _) in packages.items() if unique == name]
         if not own:
-            raise ToolError(f"No package of {name or 'the package solution'} in exchange/; name the imported one with --keep. "
-                            "A package of screens only imported no ZIP: skip tidy.")
+            raise NothingToTidy(f"no package of {name or 'the package solution'} in exchange/; a package of screens only "
+                                "imported no ZIP. Was one imported under another name: ppp archive <number> --keep <ZIP>.")
         kept = [max(own)[1]]
 
     moves = []

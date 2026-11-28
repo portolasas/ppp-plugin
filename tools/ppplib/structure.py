@@ -73,16 +73,32 @@ def slug(title: str) -> str:
 
 
 # ------------------------------------------------------------------ init
-def file_language(fallback: str) -> str:
-    """The language of the files for people (user, 26.11.): the chat language of ~/.ppp/settings.json, else the
-    language of handbook and training. Code, identifiers and template headings stay English."""
+LANGUAGE_CODE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")
+
+
+def file_language(given: str | None = None) -> str:
+    """The language of the files for people, handbook and training included (user, 26.11.; one field since 0.28.6,
+    WAS_KANN_WEG): the one given to ppp init, else the chat language of ~/.ppp/settings.json, else de. Code,
+    identifiers and template headings stay English."""
     from . import agent
-    given = str((agent.read_settings() or {}).get("language") or "")
-    return given if re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?", given) else fallback
+    if given and LANGUAGE_CODE.fullmatch(given):
+        return given
+    chat = str((agent.read_settings() or {}).get("language") or "")
+    return chat if LANGUAGE_CODE.fullmatch(chat) else "de"
 
 
-def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, language: str,
-         solution: str | None, kind: str = "github", environment: str | None = None, confirm_import: bool = True,
+def handbook_language(config: dict) -> str:
+    """The language of handbook and training: handbookLanguage where it differs (set by hand; ppp writes it no more
+    since 0.28.6), else fileLanguage, else the chat language, else en."""
+    from . import agent
+    for value in (config.get("handbookLanguage"), config.get("fileLanguage"), (agent.read_settings() or {}).get("language")):
+        if isinstance(value, str) and LANGUAGE_CODE.fullmatch(value):
+            return value
+    return "en"
+
+
+def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, language: str | None,
+         solution: str | None, kind: str = "github", environment: str | None = None, *,
          publisher: str | None = None, role: str | None = None, exchange: str = "local") -> list[str]:
     """Create the missing core of a project with its storage (ABLAGE AB-1); existing files stay untouched. With the
     display name of an environment the project is connected to it (VERBUNDEN VB-1 to VB-3); without one it is offline.
@@ -131,7 +147,7 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
     config = {"structureVersion": STRUCTURE_VERSION, "name": name, "prefix": prefix,
               **({"publisher": publisher} if publisher else {}), "mode": mode, "storage": kind,
               **({"exchange": "git"} if exchange == "git" else {}), **({"environment": alias} if alias else {}), "modules": modules,
-              "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [], "handbookLanguage": language,
+              "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [],
               "fileLanguage": file_language(language)}
     module_lines = "\n".join(f"  - {m}: [components/{m}/README.md](components/{m}/README.md)" for m in modules) or "  - none yet"
     values = {"name": name, "mode": mode, "module_lines": module_lines}
@@ -148,7 +164,7 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
 
     write("project.json", json.dumps(config, indent=2, ensure_ascii=False) + "\n")
     if alias:  # the environment the work starts in; its address comes from the tenant, the plugin holds none
-        write(f"environments/{alias}.json", json.dumps(_environment_file(environment, role, confirm_import),
+        write(f"environments/{alias}.json", json.dumps(_environment_file(environment, role),
                                                        indent=2, ensure_ascii=False) + "\n")
     for tpl in sorted((TEMPLATES / "project").iterdir()):
         target = {"gitignore": ".gitignore", "gitattributes": ".gitattributes"}.get(tpl.name, tpl.name)
@@ -179,21 +195,17 @@ def init(root: Path, name: str, prefix: str, modules: list[str], mode: str, lang
                    f"stopping point writes into {storage.backup_folder(config, root)}.")
     if alias:
         out.append(f"Connected to the environment {environment}: environments/{alias}.json "
-                   + (f"with role {role}" if role else "without a role yet") + ", not in use; "
-                   "its address (environmentUrl) is still missing. Card before each import: "
-                   + ("always (the default)." if confirm_import else "only on a deviation in the tenant (imports auto)."))
+                   + (f"with role {role}" if role else "without a role yet") + "; "
+                   "its address (environmentUrl) is still missing. Card before each import: always (the default).")
         if not role:
             out.append(f"{NO_ROLE} ppp connect \"{environment}\" --role development|test|production sets it.")
     return out
 
 
-def _environment_file(environment: str, role: str | None, confirm_import: bool) -> dict:
-    """The file of the environment ppp init writes: name, role when given, inUse false; imports auto for the hidden
-    --confirm-import no of before, which now maps to --imports auto (card, the default, needs no field)."""
-    # auto only for an explicit role development: a role given later (test, production) must keep its card (final review
-    # 27.11.), and an environment without imports takes the default card
-    return {"name": environment, **({"role": role} if role else {}), "inUse": False,
-            **({} if confirm_import or role != "development" else {"imports": "auto", tenant.CARRIED: "confirmImport"})}
+def _environment_file(environment: str, role: str | None) -> dict:
+    """The file of the environment ppp init writes: name and the role when given. No imports: the default card needs no
+    field (ppp connect --imports sets another); no inUse since 0.28.6 (WAS_KANN_WEG)."""
+    return {"name": environment, **({"role": role} if role else {})}
 
 
 # ------------------------------------------------------------------ mode quick (SCHNELLMODUS)
@@ -317,12 +329,11 @@ def _merge_lines(path: Path, text: str, first: bool = False) -> bool:
 
 
 def init_quick(root: Path, solution: str | None = None, name: str | None = None, prefix: str | None = None,
-               modules: list[str] | None = None, language: str = "de", environment: str | None = None,
-               role: str | None = None, confirm_import: bool = True) -> list[str]:
+               modules: list[str] | None = None, language: str | None = None, environment: str | None = None,
+               role: str | None = None) -> list[str]:
     """A quick folder (SCHNELLMODUS SM-3, SM-4): project.json in mode quick with storage local, CHANGE.md, .gitignore,
     .gitattributes and git without a remote. The material in the folder goes to its place. The prefix is provisional
-    and derived without a question; the environment is written with its role and inUse false (ppp connect --in-use sets
-    it), and imports auto for confirm_import False (the hidden --confirm-import no). No publisher: in mode quick it comes
+    and derived without a question; the environment is written with its role. No publisher: in mode quick it comes
     from the solution only (SM-13)."""
     modules = list(modules or [])
     if role is not None and role not in ENVIRONMENT_ROLES:
@@ -353,14 +364,14 @@ def init_quick(root: Path, solution: str | None = None, name: str | None = None,
     config = {"structureVersion": STRUCTURE_VERSION, "name": name or title, "prefix": prefix, "mode": "quick",
               "storage": "local", **({"environment": alias} if alias else {}),
               "modules": modules, "solutions": [{"uniqueName": solution, "role": "main"}] if solution else [],
-              "handbookLanguage": language, "fileLanguage": file_language(language)}
+              "fileLanguage": file_language(language)}
     created = []
     (root / "project.json").write_bytes((json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     created.append("project.json")
     if alias:
         path = root / "environments" / f"{alias}.json"
         path.parent.mkdir(exist_ok=True)
-        path.write_bytes((json.dumps(_environment_file(environment, role, confirm_import),
+        path.write_bytes((json.dumps(_environment_file(environment, role),
                                      indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         created.append(f"environments/{alias}.json")
     change = root / "CHANGE.md"
@@ -383,8 +394,7 @@ def init_quick(root: Path, solution: str | None = None, name: str | None = None,
     out.append("Mode quick: CHANGE.md instead of STATE.md and ROADMAP.md; commit after each step, never push; no backup card.")
     if alias:
         out.append(f"Connected to the environment {environment}: environments/{alias}.json "
-                   + (f"with role {role}" if role else "without a role yet") + ", not in productive use (ppp connect --in-use "
-                   "yes|no sets it).")
+                   + (f"with role {role}" if role else "without a role yet") + ".")
         if not role:
             out.append(f"{NO_ROLE} ppp connect \"{environment}\" --role development|test|production sets it.")
     others = [line for line in registry.with_solution(solution, root)] if solution else []
@@ -461,8 +471,9 @@ def from_quick(root: Path, name: str, prefix: str, modules: list[str], mode: str
     new = {}
     for key, value in config.items():
         new[key] = value
-    new.update(name=name, prefix=prefix, mode=mode, storage=kind, modules=modules, handbookLanguage=language)
-    new.setdefault("fileLanguage", file_language(language))
+    new.update(name=name, prefix=prefix, mode=mode, storage=kind, modules=modules)
+    if language or "fileLanguage" not in new:
+        new["fileLanguage"] = file_language(language)
     path.write_bytes((json.dumps(new, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     module_lines = "\n".join(f"  - {m}: [components/{m}/README.md](components/{m}/README.md)" for m in modules) or "  - none yet"
     values = {"name": name, "mode": mode, "module_lines": module_lines}
@@ -563,7 +574,9 @@ def _validate_config(config: dict, rep: Report) -> None:
                 rep.error(f"S project.json: more than one solution with role {role}")
         if "transfer" in roles and "main" not in roles:
             rep.error("S project.json: a transfer solution needs a main solution")
-    need("handbookLanguage", str)
+    # one language since 0.28.6 (WAS_KANN_WEG): fileLanguage, with handbookLanguage only where the handbook differs
+    if "handbookLanguage" in config and not isinstance(config["handbookLanguage"], str):
+        rep.error("S project.json: handbookLanguage must be a language code such as de or en")
     if config.get("structureVersion", 0) >= 2 or "storage" in config:
         if need("storage", str) and config["storage"] not in storage.STORAGES:
             rep.error(f"S project.json: storage {config['storage']!r} is not one of {', '.join(storage.STORAGES)}")
@@ -589,7 +602,7 @@ def _validate_config(config: dict, rep: Report) -> None:
     for problem in catalog.problems(config):
         rep.error("S project.json: " + problem)
     if "teamId" in config and not (isinstance(config["teamId"], str) and re.fullmatch(r"[0-9a-f]{8}", config["teamId"])):
-        rep.error(f"S project.json: teamId {config['teamId']!r} is not the ID ppp team share wrote (8 hex digits)")
+        rep.error(f"S project.json: teamId {config['teamId']!r} is not the ID ppp projects --share wrote (8 hex digits)")
     if config.get("pacDirect") == "ask":    # 0.28.3 offered it; the agents view of VS Code did not ask (probe 27.11.)
         rep.warn("project.json: pacDirect ask is gone: the agents view of VS Code ran pac without asking. The hook "
                  "counts it as deny. Ask the user on a card: ppp connect --pac-direct deny, or allow on its own card")
@@ -640,8 +653,8 @@ def _kept(root: Path, rel: str) -> bool:
 def _environments(root: Path, config: dict, rep: Report) -> None:
     """environments/<alias>.json holds the IDs of an environment as the project needs them. Four keys have a fixed
     meaning: environmentUrl, role, inUse (a description: the solution is in productive use there) and imports (alone
-    what decides the card before an import, tenant.imports_of). The file of the environment a connected project names
-    must have inUse; its role and its address may still be missing (ppp connect sets both; pac does not name the role).
+    what decides the card before an import, tenant.imports_of); ppp writes inUse no more since 0.28.6 and reads it in
+    old files. The role and the address may still be missing (ppp connect sets both; pac does not name the role).
     Three more hold the bindings, values and switches: connectionReferences, environmentVariables and flowSwitches. The
     file of a move target (ppp connect --target) lies beside that of the project's environment and is checked the same
     way. confirmImport in project.json, a field of before, gives a warning."""
@@ -666,7 +679,7 @@ def _environments(root: Path, config: dict, rep: Report) -> None:
             rep.error(f"{where}: role must be one of {', '.join(ENVIRONMENT_ROLES)}")
         elif "role" not in data and own:
             rep.warn(f"{where}: {NO_ROLE} ppp connect --role development|test|production sets it.")
-        if ("inUse" in data or own) and not isinstance(data.get("inUse"), bool):
+        if "inUse" in data and not isinstance(data.get("inUse"), bool):     # written no more since 0.28.6, read
             rep.error(f"{where}: inUse must be true or false (true: the solution is in productive use there)")
         if "imports" in data and data["imports"] not in tenant.IMPORTS:
             rep.error(f"{where}: imports must be card, auto or never (ppp connect --imports sets it); until then ppp only "
@@ -697,7 +710,7 @@ def _environments(root: Path, config: dict, rep: Report) -> None:
             card = {"never": "no import, ppp only reads (imports never)", "card": "always",
                     "auto": "only on a deviation in the tenant"}[tenant.imports_of(data, config)]
             rep.info(f"S connected project: environment {alias}, role {data.get('role') or 'not set yet'}"
-                     + (", in productive use" if data["inUse"] else "")
+                     + (", in productive use" if data.get("inUse") is True else "")
                      + f"; card before each import: {card}. The tenant through ppp connect, export, import, tenant, runs "
                        "and members; pac for local work (solution pack, unpack) is fine.")
     if "confirmImport" in config:   # a field of before: the card before an import follows imports alone (26.11.)
@@ -922,14 +935,14 @@ def remove_leftovers(root: Path, dry_run: bool = False) -> list[str]:
 
 
 def _leftovers(root: Path, copies: list, rep: Report, quick: bool = False) -> None:
-    """Entries outside the structure; a local one without files can go with ppp tidy --leftovers."""
+    """Entries outside the structure; a local one without files can go with ppp archive --leftovers."""
     for p, local in _outside(root, quick):
         if p.name in {c for c, _, _ in copies}:
             continue
         empty = _empty_tree(p) if local and p.is_dir() else None
         if empty is not None:
             rep.warn(f"S not part of the structure: {p.name}/ (not in git: a local leftover without files, {empty} folders; "
-                     "ppp tidy --leftovers removes it after a card)")
+                     "ppp archive --leftovers removes it after a card)")
         else:
             rep.warn(f"S not part of the structure{' of mode quick' if quick else ''}: {p.name}{'/' if p.is_dir() else ''}"
                      + (" (not in git; " if local else " (")
@@ -1175,7 +1188,7 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
         leftovers = {p.name for p in package_leftovers(root)}
         for name in sorted(leftovers):
             rep.warn(f"S changes/{name}/: a leftover without files, no package (a pull that archived the package leaves it); "
-                     "ppp tidy --leftovers removes it")
+                     "ppp archive --leftovers removes it")
         entries = [p.name for p in changes.iterdir() if not p.name.startswith(".") and p.name != "archive" and p.name not in leftovers]
         archived = [p.name for p in (changes / "archive").iterdir() if not p.name.startswith(".")] if (changes / "archive").is_dir() else []
         _numbered(root, entries + archived, "changes", rep, active=frozenset(entries))
@@ -1413,12 +1426,18 @@ def _package(root: Path, ref: str) -> Path:
     return hits[0]
 
 
-def archive(root: Path, ref: str) -> list[str]:
+def archive_ready(root: Path, ref: str) -> Path:
+    """The active package by number, every task checked; else a ToolError (also for the dry run of ppp archive)."""
     folder = _package(root, ref)
     tasks = (folder / "tasks.md").read_text(encoding="utf-8") if (folder / "tasks.md").is_file() else ""
     open_tasks = re.findall(r"^\s*- \[ \] (.+)$", tasks, re.M)
     if open_tasks:
         raise ToolError(f"{len(open_tasks)} open tasks in {folder.name}/tasks.md, e.g. {open_tasks[0]!r}")
+    return folder
+
+
+def archive(root: Path, ref: str) -> list[str]:
+    folder = archive_ready(root, ref)
     deltas = sorted((folder / "specs").glob("*.md")) if (folder / "specs").is_dir() else []
     target = root / "changes" / "archive" / folder.name
     if target.exists():

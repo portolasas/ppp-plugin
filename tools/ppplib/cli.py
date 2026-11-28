@@ -186,6 +186,8 @@ def _project_or_none(project: Path | None) -> Path | None:
 
 def cmd_canvas(a) -> int:
     root = _project_or_none(a.project)
+    if a.de is not None:
+        return _formulas_de(root, a.de, a.out)
     target = Path(a.path) if a.path else (root / "components" / "power-apps" / "screens" if root else None)
     if not target or not target.exists():
         raise ToolError(f"No screen YAML found at {target}. Give a folder or a .pa.yaml file.")
@@ -411,12 +413,12 @@ def _library_name(folder: Path, script: Path) -> str | None:
     return None
 
 
-def cmd_formulas(a) -> int:
-    root = _project_or_none(a.project)
-    src = Path(a.file) if a.file else (root / "components" / "power-apps" / "theme" / "App.Formulas.en-US.txt" if root else None)
+def _formulas_de(root: Path | None, given: str, out_given: str) -> int:
+    """ppp canvas --de (until 0.28.6 ppp formulas): App.Formulas from en-US to de-DE, brackets checked."""
+    src = Path(given) if given else (root / "components" / "power-apps" / "theme" / "App.Formulas.en-US.txt" if root else None)
     if not src or not src.is_file():
         raise ToolError(f"App.Formulas in en-US not found: {src}")
-    out = Path(a.out) if a.out else src.with_name(re.sub(r"\.en-US$", "", src.stem) + ".de-DE.txt")
+    out = Path(out_given) if out_given else src.with_name(re.sub(r"\.en-US$", "", src.stem) + ".de-DE.txt")
     text = src.read_bytes().decode("utf-8-sig")
     de = canvas.to_de(text)
     out.write_bytes(de.encode("utf-8"))
@@ -528,14 +530,14 @@ def cmd_guide(a) -> int:
         if a.kind == "deck":
             target = Path(a.out) if a.out else Path("docs") / "training" / f"{stem}.pptx"
             options = {"root": str(root), "markdown": str(source), "out": str(root / target), "title": a.title,
-                       "role": a.role, "language": load_config(root).get("handbookLanguage", "en"),
+                       "role": a.role, "language": structure.handbook_language(load_config(root)),
                        "bippt": "" if a.bippt == "-" else str(_bippt(a.bippt) or "")}
             return _child(TOOLS / "child" / "walk_deck.py", [json.dumps(options)], root, TOOLS)
         target = Path(a.out) if a.out else source.with_name(f"{stem}.docx")
         options = {"root": str(root), "markdown": str(source), "out": str(root / target), "title": a.title,
                    "template": str(root / a.template) if a.template else "", "role": a.role, "kind": a.kind,
                    "orientation": a.orientation,
-                   "language": load_config(root).get("handbookLanguage", "en")}
+                   "language": structure.handbook_language(load_config(root))}
         code = _child(TOOLS / "child" / "walk_word.py", [json.dumps(options)], root, TOOLS)
         return _word_fields(root / target) if code == 0 and a.word else code
     if a.kind != "handbook":
@@ -552,7 +554,7 @@ def cmd_guide(a) -> int:
     target = Path(a.out) if a.out else Path("docs") / "handbook" / f"{walk.name_of(paths[0])}{stem}.docx"
     options = {"root": str(root), "walks": [str(p) for p in paths], "out": str(root / target), "title": a.title,
                "template": str(root / a.template) if a.template else "", "orientation": a.orientation,
-               "language": load_config(root).get("handbookLanguage", "en")}
+               "language": structure.handbook_language(load_config(root))}
     code = _child(TOOLS / "child" / "walk_word.py", [json.dumps(options)], root, TOOLS)
     return _word_fields(root / target) if code == 0 and a.word else code
 
@@ -637,8 +639,6 @@ def _word_fields(target: Path) -> int:
 def cmd_init(a) -> int:
     modules = _split(a.modules)
     connected = a.environment.strip().lower() != "offline"
-    if a.confirm_import and not connected:
-        raise ToolError("--confirm-import needs --environment <name>: an offline project has no environment to import into.")
     from . import agent, registry
     if a.from_quick:
         return _init_from_quick(a, modules)
@@ -654,8 +654,8 @@ def cmd_init(a) -> int:
     if a.role and not connected:
         raise ToolError("--role needs --environment <name>: an offline project has no environment.")
     lines = structure.init(root, a.name, a.prefix, modules, a.mode, a.language, a.solution or None, a.storage,
-                           a.environment.strip() if connected else None, a.confirm_import != "no", publisher or None, a.role,
-                           a.exchange)
+                           a.environment.strip() if connected else None, publisher=publisher or None, role=a.role,
+                           exchange=a.exchange)
     print("\n".join(lines))
     if publisher:
         print(f"Publisher {publisher} in project.json (from {source}).")
@@ -686,11 +686,10 @@ def _init_quick(a, modules: list[str], connected: bool) -> int:
                             "<quickHome>/<name>.")
         root = structure.quick_folder(agent.quick_home(), a.solution or a.name) if elsewhere else opened
     lines = structure.init_quick(root, a.solution or None, a.name or None, a.prefix or None, modules,
-                                 a.language, a.environment.strip() if connected else None, a.role, a.confirm_import != "no")
+                                 a.language, a.environment.strip() if connected else None, a.role)
     print("\n".join(lines))
     if elsewhere:
         print(f"Created outside the opened folder ({elsewhere}). Next, in this order: "
-              + (f"ppp connect --in-use yes|no --project {root}; " if connected else "")
               + f"write the request into {root / 'CHANGE.md'} and commit there; then a card: open {root} and start a new chat "
               "there, with the start prompt as a code block. This chat goes no further.")
     registry.note(root)
@@ -809,19 +808,6 @@ def cmd_check(a) -> int:
     return 1 if rep.errors else 0
 
 
-def _yes(value: str | None) -> bool | None:
-    return None if value is None else value == "yes"
-
-
-def _imports(a) -> str | None:
-    """--imports, else the hidden --confirm-import yes of before as card. Its no is no value here: ppp connect weighs it
-    with the role and use the environment has (legacy_no), so it opens no test, production or environment in use
-    (final review 27.11.); a move target is always test or production."""
-    if a.imports:
-        return a.imports
-    return "card" if a.confirm_import == "yes" else None
-
-
 def _project_alias(root: Path) -> str:
     """The alias of the project's environment for a message, also offline."""
     return load_config(root).get("environment") or "the project's environment"
@@ -839,18 +825,17 @@ def cmd_connect(a) -> int:
         if a.off or a.pac_direct:
             raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off or "
                             "--pac-direct, which belong to project.json.")
-        print("\n".join(move.connect_target(root, a.name, _yes(a.in_use), a.role, _imports(a))))
+        print("\n".join(move.connect_target(root, a.name, role=a.role, imports=a.imports)))
         return 0
     if a.pac_direct:    # project.json only, no tenant call; allow after its card
-        if a.name or a.role or a.in_use or a.confirm_import or a.imports or a.off:
+        if a.name or a.role or a.imports or a.off:
             raise ToolError("ppp connect --pac-direct stands alone: the connection is set by another ppp connect.")
         lines = connected.set_pac_direct(root, a.pac_direct, a.confirmed)
         print("\n".join(lines))
         return 1 if lines and lines[-1].startswith("CONFIRM FIRST") else 0
     if a.confirmed is not None:
         raise ToolError("--confirmed belongs to --pac-direct here.")
-    lines = connected.connect(root, a.name or None, a.role, _yes(a.in_use), off=a.off, imports=_imports(a),
-                              legacy_no=a.confirm_import == "no" and not a.imports)
+    lines = connected.connect(root, a.name or None, a.role, off=a.off, imports=a.imports)
     if not a.off and load_config(root).get("mode") != "quick":  # the publisher of the settings there (ERWEITERUNGEN A.1);
         lines += publisher.connect_lines(root, tenant.environment(root))   # mode quick has the solution's only (SM-13)
     print("\n".join(lines))
@@ -946,8 +931,12 @@ def cmd_backup(a) -> int:
 
 def cmd_projects(a) -> int:
     from . import registry, team
-    if sum(map(bool, (a.team, a.scan, a.forget, a.solution))) > 1:
-        raise ToolError("ppp projects takes one of --team, --scan, --forget and --solution.")
+    if sum(map(bool, (a.team, a.scan, a.forget, a.solution, a.share))) > 1:
+        raise ToolError("ppp projects takes one of --team, --scan, --forget, --solution and --share.")
+    if a.share:     # until 0.28.6 ppp team share
+        return team.share(find_root(a.project), a.confirmed)
+    if a.confirmed is not None:
+        raise ToolError("--confirmed goes with --share.")
     if a.solution:
         lines = registry.solution_lines(a.solution)
     elif a.team:
@@ -977,11 +966,6 @@ def cmd_catalog(a) -> int:
     return 0
 
 
-def cmd_team(a) -> int:
-    from . import team
-    return team.share(find_root(a.project), a.confirmed)
-
-
 def cmd_restore(a) -> int:
     print("\n".join(storage.restore(Path(a.source), Path(a.target))))
     return 0
@@ -1009,14 +993,46 @@ def cmd_new(a) -> int:
 
 
 def cmd_archive(a) -> int:
-    print("\n".join(structure.archive(find_root(a.project), a.package)))
-    return 0
-
-
-def cmd_tidy(a) -> int:
+    """Close a package: move it to changes/archive/, then tidy exchange/ (until 0.28.6 a second command, ppp tidy).
+    An archived package again only tidies, so the command can follow a held ZIP; --leftovers instead removes empty
+    leftover folders."""
     from . import exchange
     root = find_root(a.project)
-    print("\n".join(structure.remove_leftovers(root, a.dry_run) if a.leftovers else exchange.tidy(root, a.keep, a.dry_run)))
+    if a.leftovers:
+        if a.package:
+            raise ToolError("ppp archive --leftovers takes no package number.")
+        print("\n".join(structure.remove_leftovers(root, a.dry_run)))
+        return 0
+    if not a.package:
+        raise ToolError("ppp archive needs the package number, e.g. ppp archive 003 (or --leftovers).")
+
+    def named(folder: Path) -> list[str]:
+        return [p.name for p in folder.iterdir() if p.is_dir() and p.name != "archive"
+                and (p.name == a.package or p.name[:3] == a.package.zfill(3))] if folder.is_dir() else []
+
+    archived, active = named(root / "changes" / "archive"), named(root / "changes")
+    others = [p.name for p in (root / "changes").iterdir() if p.is_dir() and p.name != "archive"
+              and p.name not in active] if (root / "changes").is_dir() else []
+    if archived and not active and others:
+        # exchange/ belongs to the active package now: tidying would move its package and delete exports (review 28.11.)
+        raise ToolError(f"{archived[0]} is archived already, and {', '.join(others)} is active: exchange/ belongs to it now, "
+                        "nothing tidied. Close that package with its own number.")
+    if a.dry_run:
+        if active or not archived:      # the same checks as the real run: one active package, every task checked
+            structure.archive_ready(root, a.package)
+        lines = ["Dry run: nothing archived or deleted. The plan for exchange/:"]
+    elif archived and not active:
+        lines = [f"{archived[0]} is archived already; only exchange/ is tidied."]
+    else:
+        lines = structure.archive(root, a.package)
+    try:
+        lines += exchange.tidy(root, a.keep, a.dry_run)
+    except exchange.NothingToTidy as ex:
+        lines.append(f"exchange/ stays as it is: {ex}")
+    except (ToolError, OSError):     # a file OneDrive holds: the lines of the archive still reach the agent
+        print("\n".join(lines))
+        raise
+    print("\n".join(lines))
     return 0
 
 
@@ -1046,13 +1062,13 @@ def _schema_path(root: Path, given: str) -> Path:
     return path
 
 
-def cmd_schema(a) -> int:
+def _schema_check(root: Path | None, given: str) -> int:
+    """ppp setupflow --check (until 0.28.6 ppp schema): check schema.json only, also outside a project."""
     from . import schema
-    root = _project_or_none(a.project)
-    path = Path(a.path) if a.path else (root / "components" / "sharepoint" / "schema.json" if root else Path("schema.json"))
+    path = Path(given) if given else (root / "components" / "sharepoint" / "schema.json" if root else Path("schema.json"))
     if not path.is_file():
         raise ToolError(f"schema.json not found: {path}")
-    rep = Report(f"ppp schema | {path.name}")
+    rep = Report(f"ppp setupflow --check | {path.name}")
     schema.check(schema.load(path), load_config(root).get("prefix") if root else None, rep)
     print(rep.text())
     return 1 if rep.errors else 0
@@ -1064,6 +1080,8 @@ def cmd_setupflow(a) -> int:
     from . import flows as fl
     from . import schema, setupflow
     from .verify import MAX_DEPTH
+    if a.check:
+        return _schema_check(_project_or_none(a.project), a.schema)
     root = find_root(a.project)
     prefix = load_config(root).get("prefix")
     if not prefix:
@@ -1108,24 +1126,6 @@ def cmd_setupflow(a) -> int:
     if note:
         print(f"  Note: {note}")
     print(f"  Writing actions ({len(writing)}) have retryPolicy none. Check: ppp verify --retry-none {','.join(writing)}")
-    return 0
-
-
-def cmd_usage(a) -> int:
-    from datetime import date, datetime, timezone
-
-    from . import usage
-    if a.since:
-        since = datetime.fromisoformat(a.since).replace(tzinfo=timezone.utc)
-    else:
-        start = usage.period_start(date.today())
-        since = datetime(start.year, start.month, start.day).astimezone()
-    sessions = usage.collect(Path(a.home).expanduser() if a.home else Path.home(), since, a.filter)
-    if a.json:
-        import json
-        print(json.dumps(usage.as_json(sessions), ensure_ascii=False, indent=1))
-    else:
-        print("\n".join(usage.table(sessions, since)))
     return 0
 
 
@@ -1194,11 +1194,6 @@ def build_parser() -> argparse.ArgumentParser:
                         "production (the solution is used there); the card before an import follows --imports, not the "
                         "role. pac does not name it, so the first connect needs it; afterwards the role in "
                         "environments/<alias>.json counts")
-    c.add_argument("--in-use", choices=("yes", "no"), default=None,
-                   help="yes: the solution is in productive use there; a description in the lines and on the cards, the "
-                        "card before an import follows --imports")
-    # before 26.11.: confirmImport in project.json; now read as --imports card|auto, an explicit --imports wins
-    c.add_argument("--confirm-import", choices=("yes", "no"), default=None, help=argparse.SUPPRESS)
     c.add_argument("--imports", choices=tenant.IMPORTS, default=None,
                    help="what ppp may do in this environment, the user's choice and alone what decides the card before "
                         "an import: card (a card before each import; the default for every role), auto (a card only where "
@@ -1302,6 +1297,10 @@ def build_parser() -> argparse.ArgumentParser:
                                                   "else the central one); 'none' skips the check")
     c.add_argument("--sources", default=None, help="data source patterns such as 'ASUM_*' (default: <prefix>_* from project.json)")
     c.add_argument("--max", type=int, default=60, help="findings shown (default 60)")
+    c.add_argument("--de", nargs="?", const="", default=None, metavar="FILE",
+                   help="instead: convert App.Formulas from en-US to de-DE and check brackets (default file: "
+                        "components/power-apps/theme/App.Formulas.en-US.txt)")
+    c.add_argument("--out", default="", help="with --de: target file (default: same name with .de-DE.txt)")
 
     c = command("pbi", cmd_pbi, "Power BI as PBIP: list the model (TMDL or model.bim) and the report pages compactly, or check "
                                 "them before opening in Desktop (field references, names, BOM, $schema, time functions, "
@@ -1342,10 +1341,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--name", default=None, help="pack: file name in the library without .osts (default: from the inventory)")
     c.add_argument("--description", default="", help="pack: description of the script")
 
-    c = command("formulas", cmd_formulas, "Convert App.Formulas from en-US to de-DE and check brackets.", False)
-    c.add_argument("file", nargs="?", default="", help="App.Formulas in en-US (default: components/power-apps/theme/App.Formulas.en-US.txt)")
-    c.add_argument("--out", default="", help="target file (default: same name with .de-DE.txt)")
-
     c = command("mail", cmd_mail, "Show an Outlook message (.msg) without Outlook: subject, sender, recipients, date, body "
                                   "(text, else HTML as text) and attachments.", False)
     c.add_argument("file", help=".msg file, e.g. in exchange/ or inputs/")
@@ -1373,7 +1368,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="take the quick folder up as a project: with --name, --prefix, --storage, --mode small|medium and "
                         "--modules; each change of CHANGE.md becomes an archived package, manual changes and open points go "
                         "to STATE.md")
-    c.add_argument("--language", default="de", help="language of handbook and training (default de)")
+    c.add_argument("--language", default=None, help="language of the files for people, handbook and training included "
+                                                     "(fileLanguage; default: the chat language of ppp settings, else de)")
     c.add_argument("--solution", default="", help="unique name of the main solution, if it exists already")
     c.add_argument("--storage", default=None, choices=storage.STORAGES,
                    help="where the project lives: github (git with a remote, pushed) or local (git without a remote, "
@@ -1388,9 +1384,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--role", choices=structure.ENVIRONMENT_ROLES, default=None,
                    help="with --environment: what the environment is for (development, test, production); pac does not "
                         "name it. Without it the file has no role yet and ppp connect --role sets it")
-    # before 26.11.: confirmImport in project.json; now no writes imports auto into environments/<alias>.json (yes: the
-    # default card, nothing written); ppp connect --imports sets it afterwards
-    c.add_argument("--confirm-import", choices=("yes", "no"), default=None, help=argparse.SUPPRESS)
     c.add_argument("--publisher", default="",
                    help="unique name of the Publisher of the solutions (publisher in project.json); without it the unique "
                         "name from ~/.ppp/settings.json (ppp settings --publisher-name), if there is one")
@@ -1416,7 +1409,7 @@ def build_parser() -> argparse.ArgumentParser:
                                       "history as one checked bundle <prefix>_<time>_<commit>.bundle in "
                                       "ppp-sicherungen/<prefix>/ beside the project, created by this command (backupFolder "
                                       "of ppp settings instead, when set); only without uncommitted changes, none when "
-                                      "nothing is new; the newest 10 stay. A project shared with the team (ppp team share) "
+                                      "nothing is new; the newest 10 stay. A project shared with the team (ppp projects --share) "
                                       "backs up into the team folder instead, under the person's name.", False)
     c.add_argument("--list", action="store_true", help="list the backups with time, size and commit instead")
 
@@ -1433,6 +1426,14 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--home", default="", help="with --scan: home folder with .copilot (default: the user's)")
     c.add_argument("--solution", default="", help="only the projects of any mode that work on this solution (its unique name), "
                                                   "to offer before a new quick folder")
+    c.add_argument("--share", action="store_true",
+                   help="instead: share this project with the team folder (ppp settings --team <folder> --person <name>): "
+                        "writes teamId into project.json and creates projects/<prefix>-<teamId>/ there. A local project "
+                        "then backs up into the team folder with ppp backup, under the person's name; a project with a "
+                        "remote notes only who works on it and what proved itself. Always after a card.")
+    c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
+                   help="with --share: the user confirmed the sharing on a card, the code its CONFIRM FIRST line names")
+    c.add_argument("--project", type=Path, default=None, help="with --share: project folder (default: nearest with project.json)")
     c.set_defaults(func=cmd_projects)
 
     c = command("catalog", cmd_catalog, "List the building blocks that proved themselves in the other projects of this "
@@ -1445,14 +1446,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--add", default="", metavar="PATH", help="mark a file or folder under components/ of this project as proven")
     c.add_argument("--note", default="", help="with --add: one sentence, what it does and why it proved itself; no "
                                               "addresses, names of people or IDs")
-
-    c = command("team", cmd_team, "Share this project with the team folder (ppp settings --team <folder> --person <name>): "
-                                  "writes teamId into project.json and creates projects/<prefix>-<teamId>/ there. A local "
-                                  "project then backs up into the team folder with ppp backup, under the person's name; a "
-                                  "project with a remote notes only who works on it and what proved itself. Always after a card.", False)
-    c.add_argument("action", choices=("share",), help="share: take part in the team folder")
-    c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
-                   help="the user confirmed the sharing on a card: the code its CONFIRM FIRST line names")
 
     c = command("move", cmd_move, "Move the project with its whole history and its local files into another folder, "
                                   "e.g. back into OneDrive: only without uncommitted changes; material already in the "
@@ -1540,15 +1533,27 @@ def build_parser() -> argparse.ArgumentParser:
                         "one of " + ", ".join(structure.AREAS))
     c.add_argument("title", help="title or name")
 
-    c = command("schema", cmd_schema, "Check components/sharepoint/schema.json (lists, fields, start values, setup parts).", False)
-    c.add_argument("path", nargs="?", default="", help="schema.json (default: components/sharepoint/schema.json)")
-
-    c = command("setupflow", cmd_setupflow, "Write the setup flow logic from schema.json into the exported scaffold <prefix>_Setup.")
+    c = command("setupflow", cmd_setupflow, "Write the setup flow logic from schema.json into the exported scaffold "
+                                            "<prefix>_Setup; it checks schema.json first (lists, fields, start values, "
+                                            "setup parts), and with --check does only that.")
     c.add_argument("--flow", default="", help="part of the flow file name, if it is not <prefix>_Setup")
     c.add_argument("--schema", default="", help="schema.json (default: components/sharepoint/schema.json)")
+    c.add_argument("--check", action="store_true", help="only check schema.json, write nothing (also outside a project)")
 
-    c = command("archive", cmd_archive, "Move a finished package to changes/archive/ (all tasks must be checked).", False)
-    c.add_argument("package", help="package number (e.g. 003) or folder name")
+    c = command("archive", cmd_archive, "Close a finished package (all tasks checked): move it to changes/archive/, then "
+                                        "tidy exchange/: the imported package with its report to exchange/archive/, the "
+                                        "other packages and the older exports of each solution deleted, other files "
+                                        "listed; exchange/tenant/ stays. A package of screens only (no ZIP) leaves "
+                                        "exchange/ as it is.", False)
+    c.add_argument("package", nargs="?", default="", help="package number (e.g. 003) or folder name")
+    c.add_argument("--keep", nargs="+", default=None, metavar="ZIP",
+                   help="packages to keep in exchange/archive/ (default: the newest of the transfer solution, else of "
+                        "the main solution)")
+    c.add_argument("--leftovers", action="store_true",
+                   help="instead, without a package: remove local leftover folders that hold no files, outside git and "
+                        "the structure and in changes/ (read-only ones too, links never followed); folders with files "
+                        "are only listed")
+    c.add_argument("--dry-run", action="store_true", help="show the plan for exchange/ (or the leftovers) only")
 
     c = command("checkpoint", cmd_checkpoint, "The stopping point (KERNREGELN): at the end of clarification, planning or a "
                                               "package, at the one of mode quick and after a break. Notes uncommitted and "
@@ -1563,29 +1568,21 @@ def build_parser() -> argparse.ArgumentParser:
                                   "commit takes it and ppp backup does not wait for it; ppp check names them no more.", False)
     c.add_argument("paths", nargs="+", metavar="PATH", help="paths relative to the project, such as Vorlagen or components/notes")
 
-    c = command("tidy", cmd_tidy, "Tidy exchange/ after a package: the imported package with its report to exchange/archive/, "
-                                  "the other packages and the older exports of each solution deleted, other files listed.", False)
-    c.add_argument("--keep", nargs="+", default=None, metavar="ZIP",
-                   help="packages to archive (default: the newest of the transfer solution, else of the main solution)")
-    c.add_argument("--leftovers", action="store_true",
-                   help="instead: remove local leftover folders that hold no files, outside git and the structure and in "
-                        "changes/ (read-only ones too, links never followed); folders with files are only listed")
-    c.add_argument("--dry-run", action="store_true", help="show the plan only")
-
-    c = sub.add_parser("usage", help="Usage per session from the session logs of Copilot and Claude Code (for evaluation).",
-                       description="Usage per session from the session logs of Copilot and Claude Code: AIU, tokens, models, "
-                                   "subagents. For evaluation from outside; it has no target value.", epilog=EPILOG)
-    c.add_argument("--since", default="", help="YYYY-MM-DD (default: start of the current budget quarter: day 1, 9, 17 or 25)")
-    c.add_argument("--filter", default="", help="part of the project folder name")
-    c.add_argument("--json", action="store_true", help="one record per session as JSON")
-    c.add_argument("--home", default="", help="home folder with .copilot and .claude (default: the user's)")
-    c.set_defaults(func=cmd_usage)
-
     c = sub.add_parser("sessions", help="Upload the session logs of ppp projects that changed since the last upload to the "
                                         "sessions repository (for a learning session).",
                        description="Copy the Copilot session logs of ppp projects (working folder with project.json) that "
                                    "changed since the last upload of this computer into the clone of the sessions "
-                                   "repository (sessionsRepo in ~/.ppp/settings.json), commit and push.", epilog=EPILOG)
+                                   "repository (sessionsRepo in ~/.ppp/settings.json), commit and push. Only projects on "
+                                   "GitHub (storage github); local and Bitbucket projects are named as skipped. When the "
+                                   "user asks to upload, save or share sessions or chats, run it as the first call, without "
+                                   "a --dry-run and without reading the logs: the user's call is the permission, the "
+                                   "repository is their own and private, and the logs go up whole (a summary in their place "
+                                   "is no upload). No sessions repository set: ask on one card for the folder of the clone "
+                                   "or the URL of the repository (git clone <url> beside the projects), then ppp settings "
+                                   "--sessions <folder> and this command again. When git fails, show its message; the time "
+                                   "of the last upload advances only after a push. Report in one line how many sessions of "
+                                   "which projects went up and which were skipped (until 0.28.6 the skill ppp-sessions).",
+                       epilog=EPILOG)
     c.add_argument("--repo", default="", help="folder of the clone (default: sessionsRepo from the settings)")
     c.add_argument("--since", default="", help="YYYY-MM-DD: take sessions changed on or after this day (default: the last upload)")
     c.add_argument("--dry-run", action="store_true", help="only list the sessions, copy and push nothing")
@@ -1642,12 +1639,27 @@ def _rules_after(args) -> None:
         print("\n" + rules.replace(situation.HEAD, AFTER_CHANGE, 1), end="")
 
 
+# Commands that went into others in 0.28.6 (entwurf/WAS_KANN_WEG.md): one line naming the new way instead of argparse's
+# "invalid choice", for an agent or a note that still knows the old name.
+MERGED = {
+    "formulas": "ppp canvas --de [<App.Formulas.en-US.txt>] [--out <file>]",
+    "schema": "ppp setupflow --check [--schema <schema.json>]",
+    "tidy": "ppp archive <package number> (it tidies exchange/ too; --keep, --dry-run), or ppp archive --leftovers",
+    "team": "ppp projects --share [--confirmed <code>]",
+    "usage": "python -I tools/usage.py in the ppp repository (a development tool since 0.28.6)",
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except AttributeError:
             pass
+    given = sys.argv[1:] if argv is None else argv
+    if given and given[0] in MERGED:
+        print(f"ERROR: ppp {given[0]} is gone since 0.28.6; instead: {MERGED[given[0]]}", file=sys.stderr)
+        return 2
     args = build_parser().parse_args(argv)
     try:
         if args.func in (cmd_connect, cmd_export, cmd_import, cmd_tenant, cmd_members, cmd_runs):

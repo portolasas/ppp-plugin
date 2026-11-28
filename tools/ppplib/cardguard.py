@@ -1,7 +1,7 @@
 """Card guard (ARBEITSWEISE A-10): a question to the user belongs on a card (question tool), not in plain text.
 
 Used by the Stop hook (sends the agent back once; Claude Code, and the agent host of VS Code, PLUGIN PL-16) and by
-ppp usage, which counts plain-text questions in the session logs afterwards (VS Code where hooks do not run).
+tools/usage.py in the ppp repository (until 0.28.6 ppp usage), which counts plain-text questions in the session logs afterwards (VS Code where hooks do not run).
 A heuristic: the last paragraph of the final answer of a turn asks something.
 """
 from __future__ import annotations

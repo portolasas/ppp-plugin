@@ -7,7 +7,7 @@
     <team folder>/knowledge/, material/                      what the team keeps for all projects
 
 `teamHome` and `person` are personal settings (~/.ppp/settings.json). Nobody works inside the team folder: a sync client
-moves files one by one and late, which can break a git history (HO-9). A project takes part only after ppp team share
+moves files one by one and late, which can break a git history (HO-9). A project takes part only after ppp projects --share
 wrote `teamId` into its project.json (HO-10). A local project then backs up into the folder of its person, so the
 retention never removes a colleague's backups (HO-11); a project with a remote writes only the person file and the
 catalog (HO-12). The project is held by the person with the newest backup (HO-13). There is no lock and ppp merges

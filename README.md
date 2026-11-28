@@ -6,7 +6,7 @@ This repository is a marketplace with three plugins. You choose which ones you i
 
 | Plugin | What it is | Needed |
 |---|---|---|
-| **ppp** | the agent `ppp`, 19 skills, the command line `ppp` and its hooks | yes |
+| **ppp** | the agent `ppp`, 17 skills, the command line `ppp` and its hooks | yes |
 | **bi-design** | the corporate design of Boehringer Ingelheim for agents: skill `bi-designer`, agent `bi-ppt` and generator `bippt` for PowerPoint | optional |
 | **bi-deneb** | Deneb visuals for Power BI in the brand design: skill and agent `bi-deneb`, generator `bideneb` | optional |
 
@@ -19,13 +19,12 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
 
 ## What you get with ppp
 - **Agent `ppp`** with the core rules: questions as cards with a recommendation first, no silent assumptions, evidence before claims, a commit after each confirmed step, stopping points with a model recommendation.
-- **19 skills**, loaded when a task needs them:
-  - phases: `ppp-intake`, `ppp-clarify`, `ppp-prototype`, `ppp-plan`, `ppp-package`, `ppp-diagnose`, `ppp-docs`, `ppp-golive`;
+- **17 skills**, loaded when a task needs them:
+  - phases: `ppp-intake`, `ppp-clarify` (clarification and planning), `ppp-prototype`, `ppp-package`, `ppp-diagnose`, `ppp-docs`, `ppp-golive`;
   - platform knowledge, each statement marked observed, documented, open or version-dependent: `ppp-power-automate`, `ppp-power-apps`, `ppp-sharepoint`, `ppp-power-bi`, `ppp-copilot-studio`, `ppp-office-scripts`;
   - `ppp-app-walk`: walks through your running app in Edge with automated clicks, reviews layout and usability from measurements and pictures, checks expected values and load times, reproduces errors, compares with the last run, and builds the illustrated Word handbook from its Markdown text, and training videos;
   - `ppp-quick`: quick mode for one change to an existing flow, app or report without the project structure: a quick folder with `CHANGE.md` as the only document, the same checks and cards, at the end a one-off, a private GitHub repository or a project;
   - `ppp-audit`: an independent audit of the plan or of a risky package proposal by a read-only subagent never weaker than the chat's model, offered on the confirmation card;
-  - `ppp-sessions`: on your request, uploads the session logs of your ppp projects to a private repository of yours, to improve ppp from them;
   - `ppp-setup`: checks what ppp needs on this computer (Python, git, pac, the TypeScript of VS Code for Office Scripts, Playwright with Edge and ffmpeg, python-docx, Word, the packages of bi-design) and, after your yes, installs the missing Python packages (`ppp setup --check`, `ppp setup --install`).
 - **Command line `ppp`** (Python standard library only; `ppp --help` lists every command with its options):
 
@@ -33,11 +32,11 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
   |---|---|
   | Solution offline | `unpack`, `inventory`, `verify` (checks C1–C15), `pack` |
   | Connected project | `connect`, `export`, `import`, `tenant`, `members`, `runs` |
-  | Checks per module | `canvas` (screen YAML before "paste code"), `pbi` (Power BI as PBIP: `list`, `check`), `schema` (SharePoint lists), `formulas` (App.Formulas to de-DE), `osts` (Office Scripts: `check`, `run` locally, `new`, `pack`, `unpack`) |
+  | Checks per module | `canvas` (screen YAML before "paste code"), `canvas --de` (App.Formulas to de-DE), `pbi` (Power BI as PBIP: `list`, `check`), `setupflow --check` (SharePoint lists), `osts` (Office Scripts: `check`, `run` locally, `new`, `pack`, `unpack`) |
   | Generators and tests | `run` (project scripts with the central building blocks and the flow simulator `wdl_sim`), `setupflow` |
-  | Project files | `init`, `new`, `check`, `migrate`, `archive`, `tidy`, `mail` (read an Outlook `.msg`) |
+  | Project files | `init`, `new`, `check`, `migrate`, `archive` (closes a package and tidies `exchange/`), `mail` (read an Outlook `.msg`) |
   | Storage | `storage`, `backup`, `restore` |
-  | Across projects | `projects` (register of this computer), `catalog` (building blocks that proved themselves), `team` (shared team folder) |
+  | Across projects | `projects` (register of this computer), `catalog` (building blocks that proved themselves), `projects --share` (shared team folder) |
   | Documents | `walk` (app walk in Edge), `guide` (Word handbook, quick guide, exercise sheet, training deck) |
   | Computer | `setup`, `settings`, `usage`, `sessions` |
 
@@ -166,7 +165,7 @@ inputs/, docs/, ...   material as handed over; handbook and training; created wh
 ## Across projects
 - `ppp projects` lists the ppp projects of this computer.
 - `ppp catalog` lists the building blocks that proved themselves in your other projects; only you call something proven, on a card.
-- `ppp team share` shares a project with a team folder you set (`ppp settings --team <folder> --person <name>`): who works on it and what proved itself; a local project then backs up there.
+- `ppp projects --share` shares a project with a team folder you set (`ppp settings --team <folder> --person <name>`): who works on it and what proved itself; a local project then backs up there.
 
 ## Data
 ppp keeps everything in your project folder and its git repository. Exports can contain personal data and tenant details; keep project repositories private, or choose the local folder, which stores no project data on GitHub. Backups of a local project go only to `ppp-sicherungen` beside the project, or to a folder you set (`ppp settings --backup <folder>`). In Power BI projects the agent reads metadata only: no row data, no exports of data, no `.pbi/cache.abf`. Session logs leave the computer only when you ask for an upload, only to the repository you name (`ppp settings --sessions <clone>`), and only for projects on GitHub; keep it private.
