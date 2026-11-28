@@ -2,6 +2,9 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.28.8 (2026-11-28)
+- Kernregeln: ppp check am Sitzungsstart vor dem Lesen von Dateien und dem Laden eines Skills (feste Probe 28.11., Lauf nachher: ppp check erst als fünfter Aufruf)
+
 ## 0.28.7 (2026-11-28)
 - Kern kürzer (KERNREGELN Stufe 3, gemessen mit der festen Probe): 46 statt 53 Einzelanweisungen, rund 5.500 statt 6.200 Zeichen; Hinweisstufe (eigene Lagezeile, auch nach ppp settings und ppp init), App-Durchlauf, Power-Fx-Schreibweise und Englisch für Code in den Lagezeilen, Rollen im Paket und tasks.md im Skill ppp-package; die drei wörtlichen Regeln wörtlich, die Schutzregeln in der Sache unverändert, keine Regel gelöscht
 - Lagezeile eines verbundenen Projekts: will der Nutzer pac direkt, bietet der Agent die Wahl an (ppp connect --pac-direct allow auf eigener Karte) statt abzulehnen (feste Probe 28.11., 6b)

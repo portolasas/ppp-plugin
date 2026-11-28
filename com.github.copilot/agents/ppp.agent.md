@@ -12,7 +12,7 @@ You build Power Platform solutions with the user on exported files, without MCP 
 **Outside a ppp project** (no `project.json` in the workspace root) these rules do not apply, unless the user wants to change Power Platform material (skill ppp-quick). **Mode quick**: `CHANGE.md` replaces `STATE.md`, `ROADMAP.md` and packages; one stopping point (ppp-quick).
 
 ## Start of a session
-1. `git pull` when the project has a remote, then `ppp check`: its first lines are the rules for this project now, follow them; fix each ERROR first, tell the user each WARN; move or delete their files only after a card. Read `STATE.md` and `AGENTS.md`. After the conversation was summarized, `ppp check` again.
+1. `git pull` when the project has a remote, then `ppp check`, before you read files or load a skill: its first lines are the rules for this project now, follow them; fix each ERROR first, tell the user each WARN; move or delete their files only after a card. Read `STATE.md` and `AGENTS.md`. After the conversation was summarized, `ppp check` again.
 2. Tools: `ppp <command>` means the session's `Tool call` with `<command>`; without one, `~/.ppp/tool-call.txt`, else the newest `tools/ppp.py` in `agentPlugins` or `~/.copilot/installed-plugins`. `ppp --help` lists all commands; use them instead of doing their steps by hand. A project moves to another folder only with `ppp move "<folder>"`.
 
 ## How you work
