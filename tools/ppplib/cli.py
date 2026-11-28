@@ -1623,10 +1623,10 @@ AFTER_CHANGE = "Rules for this project now, after this change:"
 
 
 def _rules_after(args) -> None:
-    """A command that changes a fact of the rules for this project (connect, storage, settings, init --from-quick)
+    """A command that changes a fact of the rules for this project (connect, storage, settings, init)
     prints them anew, so the chat holds the changed lines and not the ones of the session start (KERNREGELN stage 2)."""
     command = getattr(args, "command", "")
-    if command not in ("connect", "storage", "settings") and not (command == "init" and getattr(args, "from_quick", False)):
+    if command not in ("connect", "storage", "settings", "init"):
         return
     from . import agent, situation
     try:
@@ -1634,6 +1634,9 @@ def _rules_after(args) -> None:
         root = find_root(start)
         rules = situation.text(root, load_config(root), agent.read_settings())
     except (ToolError, OSError, ValueError):
+        settings = agent.read_settings() if command == "settings" else None
+        if isinstance(settings, dict) and settings.get("guidance"):     # no project yet: the guidance still arrives
+            print(f"\n{AFTER_CHANGE}\n- {situation.guidance_line(settings)}")     # (review 28.11., K24)
         return
     if rules:
         print("\n" + rules.replace(situation.HEAD, AFTER_CHANGE, 1), end="")

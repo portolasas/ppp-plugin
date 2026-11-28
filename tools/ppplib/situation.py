@@ -9,6 +9,10 @@ import json
 from pathlib import Path
 
 HEAD = "Rules for this project now:"
+# from the core rules in 0.28.7 (K24): a line of its own wherever these lines go (ppp check, session start, the
+# commands that print them anew, ppp settings even before a project exists)
+GUIDANCE = ("the guidance level sets how much you explain and how small card steps are; the mode how much you clarify, "
+            "plan and document")
 
 
 def _environment(root: Path, config: dict) -> dict | None:
@@ -29,6 +33,10 @@ def _pac_hint() -> str:
         return solution.pac_hint()
     except Exception:  # noqa: BLE001 - a missing module or folder must not cost the session start its lines
         return ""
+
+
+def guidance_line(settings: dict) -> str:
+    return f"Guidance {settings.get('guidance') or 'standard'}: {GUIDANCE}."
 
 
 def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
@@ -59,10 +67,13 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     else:
         card = {"never": "ppp only reads there (imports never)", "card": "a card before each import",
                 "auto": "a card only on drift and the first import"}[tenant.imports_of(env, config)]
+        # probe 28.11. (6b): with "only through ppp commands" alone the agent refused twice and offered no choice
+        direct = (f" (pacDirect {config['pacDirect']}: the user's choice{_pac_hint()})" if config.get("pacDirect") == "allow"
+                  else "; when the user wants pac directly, offer it: ppp connect --pac-direct allow puts that choice on its "
+                       "own card")
         out.append(f"Connected to {env.get('name') or env['alias']} (role {env.get('role') or 'not set'}; {card}): you run "
                    "ppp export and ppp import and show only the cards they ask for; pac against the tenant only through "
-                   "ppp commands" + (f" (pacDirect {config['pacDirect']}: the user's choice{_pac_hint()})"
-                                     if config.get("pacDirect") == "allow" else "") + ".")
+                   "ppp commands" + direct + ".")
     language = config.get("fileLanguage") or (settings or {}).get("language")
     if language:
         out.append(f"Files for people in {language}"
@@ -73,8 +84,11 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     if modules:
         out.append("Modules: " + ", ".join(f"{m} (skill ppp-{m})" for m in modules)
                    + "; load a module's skill before building in components/<module>/."
-                   + (" App changes reach Studio by \"paste code\" from components/power-apps/screens/."
+                   + (" App changes reach Studio by \"paste code\" from components/power-apps/screens/; you walk a "
+                      "running app yourself (skill ppp-app-walk); Power Fx notation: skill ppp-power-apps."
                       if "power-apps" in modules else ""))
+    if isinstance(settings, dict) and settings.get("guidance"):    # from the core rules in 0.28.7 (K24)
+        out.append(guidance_line(settings))
     return out
 
 
