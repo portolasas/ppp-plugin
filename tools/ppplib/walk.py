@@ -269,12 +269,14 @@ def resolved_url(root: Path, url: str) -> str:
 
 
 def slower(now: list[dict], before: list[dict]) -> list[str]:
-    """Timings that clearly got worse against the last run: at least half as long again and a second more."""
+    """Timings that clearly got worse against the last run: at least half as long again and three seconds more. With
+    one second, arrow keys that took 1.2 to 3.2 s instead of 0.1 s warned in nearly every run, and the agent filtered
+    all warnings out (2026-12-01)."""
     known = {(t["viewport"], t["what"]): t["seconds"] for t in before}
     out = []
     for t in now:
         last = known.get((t["viewport"], t["what"]))
-        if last is not None and t["seconds"] > last * 1.5 and t["seconds"] - last > 1:
+        if last is not None and t["seconds"] > last * 1.5 and t["seconds"] - last > 3:
             out.append(f"{t['viewport']} {t['what']}: {t['seconds']:.1f} s, last run {last:.1f} s")
     return out
 

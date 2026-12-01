@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.30.0 (2026-12-01)
+- ppp walk: zwischen zwei Aktionen reichen 0,6 s ohne sichtbare Änderung; die vollen 2,5 s gelten vor einem Bild, am Ende des Laufs und bei wait, und ein Bild nach kurzer Ruhe wartet nur den Rest. In zwölf Läufen am Firmenrechner gingen 1.141 von 1.887 s in die Ruhezeit. PPP_WALK_BETWEEN setzt die Sekunden
+- ppp walk: nach einer gescheiterten Erwartung sieht jede weitere im selben Lauf höchstens 5 s hin; ein Lauf hatte fünfmal 30 s auf eine Kampagne gewartet, die es nicht mehr gab
+- ppp walk: die Warnung slower kommt erst ab dem Anderthalbfachen und 3 s mehr (bisher 1 s); Pfeiltasten mit 1,2 bis 3,2 s hatten in fast jedem Lauf gewarnt
+
 ## 0.29.0 (2026-12-01)
 - ppp verify C9: ein Ausdruck mit mehr als 8.192 Zeichen (gezählt ohne das führende @) ist ein Fehler; der Import nahm ihn mit der Warnung „Flow client error returned with status code“ an, der Flow blieb aus und ließ sich nicht speichern (PA-20261118-WIN-03)
 - ppp walk schneller (Auswertung von neun Läufen am 25.11. und 1.12.): refresh wird nach rund 5 s gedrückt statt nach dem ganzen Timeout (Start in Sekunden statt Timeout plus 5 s); Ruhezeit nur nach Schritten, die die App ändern (click, type, key, hover, scroll, wait), expect und shot sehen sofort hin; --first-viewport für erwartete Werte, und nach Fehlern in der ersten Fenstergröße entfällt die zweite; eine Zeile time nennt, wohin die Sekunden gingen (auch in report.json); die Zeile zur Anmeldeseite kommt erst, wenn die Seite 8 s steht

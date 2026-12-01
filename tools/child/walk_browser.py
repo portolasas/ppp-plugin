@@ -18,7 +18,14 @@ from ppplib.report import Report
 
 # seconds without a change before a state counts as settled; the tests set less for their static stand-in page
 QUIET = float(os.environ.get("PPP_WALK_QUIET") or 2.5)
-SIGN_IN = ("login.microsoftonline.com", "login.microsoft.com", "login.live.com", "login.windows.net")
+# seconds without a change that are enough between two actions: the next click waits for its control and an expect waits
+# itself, only a picture needs the app at rest. Twelve runs at the real app spent 60 % of their time in the full quiet
+# time after every step, and a key press had changed the app for the last time after 0.1 s (2026-12-01)
+BETWEEN = min(QUIET, float(os.environ.get("PPP_WALK_BETWEEN") or 0.6))
+# seconds an expect still looks once an expectation before it has failed in this viewport: one run waited five times
+# 30 s for a campaign that was no longer there (2026-12-01)
+AFTER_MISS = 5.0
+SIGN_IN =("login.microsoftonline.com", "login.microsoft.com", "login.live.com", "login.windows.net")
 # single sign-on passes through the sign-in host within seconds; only a page that stays this long is one the user has to
 # act on. Six of nine runs printed the line for a start nobody signed in for, and one of them cost a card (2026-12-01)
 SIGN_IN_STAYS = 8.0
@@ -454,18 +461,24 @@ def scan(page) -> list[dict]:
     return out
 
 
-def settle(page, timeout: float) -> float:
-    """Wait until the visible controls and their text stop changing; returns the moment of the last change."""
-    deadline = time.monotonic() + timeout
-    last, since = None, time.monotonic()
+def settle(page, timeout: float, quiet: float = 0, seen: dict | None = None) -> float:
+    """Wait until the visible controls and their text have not changed for `quiet` seconds (default: QUIET); returns the
+    moment of the last change. seen: what the last look found and since when, while nothing touched the app; the wait
+    goes on from there, so a picture after a short wait costs the rest of the quiet time, not all of it again."""
+    quiet = quiet or QUIET
+    began = time.monotonic()
+    deadline = began + timeout
+    last, since = (seen["state"], seen["since"]) if seen else (None, began)
     while time.monotonic() < deadline:
         state = [(c["name"], round(c["x"]), round(c["y"]), round(c["w"]), round(c["h"]), c["text"]) for c in scan(page)]
         if state != last:
             last, since = state, time.monotonic()
-        elif time.monotonic() - since >= QUIET:
+        elif time.monotonic() - since >= quiet:
             break
         page.wait_for_timeout(250)
-    SPENT.quiet(time.monotonic() - since)
+    if seen is not None:
+        seen.update(state=last, since=since)
+    SPENT.quiet(time.monotonic() - max(since, began))
     return since
 
 
@@ -505,7 +518,10 @@ def verify(page, walk: dict, step: dict, number: int, label: str, folder: Path, 
     """A value may arrive late, for example from a flow, so look again until `within`. A miss is recorded with a picture
     and the walk goes on, so one run shows all deviations; with `stop` it ends the walk. Returns whether it had to
     wait: then the app changed after it was last seen quiet."""
-    deadline = time.monotonic() + float(step.get("within", 30))
+    within = float(step.get("within", 30))
+    # after a miss the walk is off its way and what follows mostly fails for the same reason: look, but not for long
+    short = within > AFTER_MISS and any(not e["met"] and e["viewport"] == label for e in record["expects"])
+    deadline = time.monotonic() + (AFTER_MISS if short else within)
     waited = False
     while True:
         met, found = W.expectation(step, shown_texts(page, step["expect"]))
@@ -521,7 +537,8 @@ def verify(page, walk: dict, step: dict, number: int, label: str, folder: Path, 
         rep.ok(f"{title}: {what}")
     else:
         entry["file"] = str(folder / take(page, walk, {"shot": f"deviation-{number}"}, folder, mask_seen, timeout)["file"])
-        rep.error(f"{title}: {what}, {found}; picture {entry['file']}")
+        looked = f"; looked for {AFTER_MISS:.0f} s instead of {within:.0f} s, an expectation before it had failed" if short else ""
+        rep.error(f"{title}: {what}, {found}{looked}; picture {entry['file']}")
     record["expects"].append(entry)
     if not met and step.get("stop"):  # a guard before a write: no further step on the wrong row (PAPPS-20261105-WIN-03)
         raise WalkFailed(f"stopped, {what} not met")
@@ -764,9 +781,13 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
     prove_role(page, walk, record, timeout)
     SPENT.enter("app")
     previous = ""
-    quiet = True  # the app was seen quiet and nothing touched it since: an expect or a shot can look at once
-    for number, step in enumerate(walk["steps"], 1):
+    steps = walk["steps"]
+    rested = True  # the app was seen at rest for the full quiet time and nothing touched it since: a shot can look at once
+    seen: dict = {}  # what the last look found and since when; every action empties it
+    for number, step in enumerate(steps, 1):
         action = W.action_of(step)
+        # the end counts like a picture: a save that the last click started gets its time before the window closes
+        ahead = W.action_of(steps[number]) if number < len(steps) else "shot"
         progress(f"{label} step {number} {action} {step.get(action, '')}".rstrip())
         begun, asked = time.monotonic(), requests["count"]
         if diagnosis:
@@ -787,15 +808,23 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
             elif action == "scroll":
                 page.mouse.move(*centre(locate(page, step["scroll"], step.get("nth", 0), timeout)))
                 page.mouse.wheel(0, step.get("by", 400))
-            if action in ACTING or (action != "wait" and not quiet):
-                done = settle(page, timeout)
-            quiet = True
+            if action in ACTING:
+                seen.clear()
+                rested = ahead == "shot"
+                done = settle(page, timeout, QUIET if rested else BETWEEN, seen)
+            elif action == "wait":
+                seen.clear()
+                rested = True  # wait_for ended with the full quiet time
+            elif action == "shot" and not rested:
+                done = settle(page, timeout, QUIET, seen)
+                rested = True
             mask_seen.update(n for n in walk.get("mask", []) if boxes(page, n))
             if action in ("click", "type", "key", "wait"):
                 timed(record, label, f"step {number} {action} {step.get(action, '')}".rstrip(), done - begun, requests, asked)
             if action == "expect":
-                # a value that arrived late changed the app after its last quiet moment
-                quiet = not verify(page, walk, step, number, label, work, rep, record, mask_seen, timeout)
+                if verify(page, walk, step, number, label, work, rep, record, mask_seen, timeout):
+                    seen.clear()  # a value that arrived late changed the app after it was last seen
+                    rested = False
             elif action == "shot" and video:
                 pause_on_marks(page, walk, step, timeout)
             elif action == "shot":

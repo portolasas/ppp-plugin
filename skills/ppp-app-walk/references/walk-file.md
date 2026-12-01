@@ -34,4 +34,4 @@ One action per step: `click`, `type` with `value`, `wait`, `hover`, `key`, `scro
 {"expect": "lblRow", "count": 3},
 {"expect": "lblError", "absent": true}
 ```
-Exactly one of `equals`, `contains`, `count` (visible instances) or `absent`. Without `nth` any instance may match. `within` is how many seconds a value may take to arrive (default 30); raise it when a flow delivers the value. A plain `expect` records a miss and the walk goes on; with `"stop": true` the walk ends at the miss.
+Exactly one of `equals`, `contains`, `count` (visible instances) or `absent`. Without `nth` any instance may match. `within` is how many seconds a value may take to arrive (default 30); raise it when a flow delivers the value. A plain `expect` records a miss and the walk goes on, and the ones after it look for 5 s at most; with `"stop": true` the walk ends at the miss.
