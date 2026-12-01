@@ -16,7 +16,8 @@ Befehle
   katalog [pptx] --folien n,m [-o md]   Formen der Folienbibliothek zum Füllen (id, Art, Lage, Platz, Beispieltext)
   layouts                      Layouts des Masters mit ihren Feldern (Typ layout)
   iconpaket <BrandDesign> -o <json>   alle Icons in eine Datei packen (Skill-Paket für Copilot)
-  wordvorlage <BrandDesign> -o <docx> Word-Vorlage im BI-Design (Stile, A4 quer, Logo, Fußzeile) für Handbücher
+  wordvorlage <BrandDesign|Vorlage.docx> -o <docx> Word-Vorlage im BI-Design (alle Stile von ppp guide, A4 quer,
+                               Logo, Fußzeile); ohne BrandDesign-Ordner kommt das Logo aus der Vorlage
   bauen <spec.json> [-o pptx] [--erzwingen]   Präsentation bauen, dazu die Folienbeschreibung <ausgabe>.md; bricht ab,
                                wenn das Deck nach dem letzten Bau geändert wurde (--erzwingen: trotzdem überschreiben)
   beschreiben <pptx> [-o md|-] Folienbeschreibung aus dem Deck (ohne Spec, z. B. fremdes oder von Hand geändertes Deck)

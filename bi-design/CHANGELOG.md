@@ -4,6 +4,14 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.30.1 – 2026-12-01
+- **Word-Vorlage für ppp guide:** `vorlagen/BI_Vorlage_Handbuch.docx` definiert jetzt jede Formatvorlage, die
+  `ppp guide` füllt: dazu Subtitle (Gray 7, 14 pt), `ppp Step` (Schritt mit hängendem Einzug), `ppp Legend` (Gray 7,
+  9 pt), `ppp Note` (Hinweiskasten Light Gray mit Balken Dark Green) und `ppp Table` (Kopfzeile Dark Green mit weißer
+  Schrift, Zeilen im Wechsel White und Light Gray, Rahmen Warm Gray). Ein Test im ppp-Repo hält beide Listen gleich.
+- Die Textfarbe steht in den Dokumentvorgaben statt im Stil Normal: sonst schlug Normal die weiße Kopfzeile der Tabelle.
+- `bippt wordvorlage` nimmt statt des BrandDesign-Ordners auch eine vorhandene Vorlage (.docx) und übernimmt deren Logo.
+
 ## 0.28.1 – 2026-11-26
 - **Windows:** Ohne `asset_root` in der Konfiguration gilt BrandDesign in iCloud für Windows
   (`%USERPROFILE%\iCloudDrive\Arbeit\BrandDesign`) als Standard, wie unter macOS der Ordner in iCloud.

@@ -215,7 +215,8 @@ def parts() -> list[Part]:
     w = word()
     found.append(Part("Microsoft Word", "ppp guide --word", bool(w), str(w) if w else "install Microsoft Word"))
     for module, name, requirement in requirements:
-        found.append(Part(name, "bi-design (bippt), ppp guide --kind deck", module not in missing, "", package=requirement))
+        serves = "bi-design (bippt), ppp guide --kind deck" + (", ppp guide --word (page pictures)" if module == "PIL" else "")
+        found.append(Part(name, serves, module not in missing, "", package=requirement))
     return found
 
 

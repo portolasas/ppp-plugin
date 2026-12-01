@@ -538,11 +538,11 @@ def cmd_guide(a) -> int:
             return _child(TOOLS / "child" / "walk_deck.py", [json.dumps(options)], root, TOOLS)
         target = Path(a.out) if a.out else source.with_name(f"{stem}.docx")
         options = {"root": str(root), "markdown": str(source), "out": str(root / target), "title": a.title,
-                   "template": str(root / a.template) if a.template else "", "role": a.role, "kind": a.kind,
+                   "template": _template(root, a.template), "role": a.role, "kind": a.kind,
                    "orientation": a.orientation,
                    "language": structure.handbook_language(load_config(root))}
         code = _child(TOOLS / "child" / "walk_word.py", [json.dumps(options)], root, TOOLS)
-        return _word_fields(root / target) if code == 0 and a.word else code
+        return _word_fields(root / target, root) if code == 0 and a.word else code
     if a.kind != "handbook":
         raise ToolError("--kind needs a handbook in Markdown with chapters marked <!-- kind: quick|exercises -->; "
                         "a deck is built from the handbook in Markdown")
@@ -556,87 +556,35 @@ def cmd_guide(a) -> int:
         stem = "-" + walk.profile_dir(Path(), {"role": {"name": a.role}}).name.removeprefix("edge-profile-")
     target = Path(a.out) if a.out else Path("docs") / "handbook" / f"{walk.name_of(paths[0])}{stem}.docx"
     options = {"root": str(root), "walks": [str(p) for p in paths], "out": str(root / target), "title": a.title,
-               "template": str(root / a.template) if a.template else "", "orientation": a.orientation,
+               "template": _template(root, a.template), "orientation": a.orientation,
                "language": structure.handbook_language(load_config(root))}
     code = _child(TOOLS / "child" / "walk_word.py", [json.dumps(options)], root, TOOLS)
-    return _word_fields(root / target) if code == 0 and a.word else code
+    return _word_fields(root / target, root) if code == 0 and a.word else code
 
 
-WORD_MAC = """on run argv
-	set docName to item 1 of argv
-	tell application "Microsoft Word"
-		set d to document docName
-		set pageCount to missing value
-		repeat 60 times -- a large document is still loading when it shows up
-			try
-				set pageCount to compute statistics d statistic statistic pages
-				exit repeat
-			on error
-				delay 2
-			end try
-		end repeat
-		if pageCount is missing value then error docName & " did not finish loading"
-		try
-			set fieldList to (get fields of d)
-		on error
-			set fieldList to {} -- a document without fields in its text
-		end try
-		repeat with f in fieldList
-			update field f
-		end repeat
-		set pageCount to compute statistics d statistic statistic pages
-		save d
-		close d saving no
-		return pageCount
-	end tell
-end run"""
-
-WORD_WINDOWS = """$ErrorActionPreference = 'Stop'
-$word = New-Object -ComObject Word.Application
-$word.Visible = $false
-try {
-  $doc = $word.Documents.Open($env:PPP_WORD_FILE)
-  foreach ($toc in $doc.TablesOfContents) { $toc.Update() }
-  [void]$doc.Fields.Update()
-  foreach ($section in $doc.Sections) { foreach ($footer in $section.Footers) { [void]$footer.Range.Fields.Update() } }
-  $pages = $doc.ComputeStatistics(2)
-  $doc.Save()
-  $doc.Close()
-  Write-Output $pages
-} finally { $word.Quit() }"""
+def _word_fields(target: Path, root: Path) -> int:
+    """Word updates table of contents and fields and saves; on Windows it also draws every page, and the child turns
+    the pages into pictures in exchange/pages/<file>/ (user, 2026-12-01: always with --word, in the project)."""
+    from . import word
+    folder = root / "exchange" / "pages" / target.stem
+    result = word.update(target, folder)
+    if result.note:
+        print(f"NOTE: {result.note}")
+    if not result.drawn:
+        return 0
+    options = {"folder": str(folder), "pages": result.pages, "root": str(root)}
+    return _child(TOOLS / "child" / "word_pages.py", [json.dumps(options)], root, TOOLS)
 
 
-def _word_fields(target: Path) -> int:
-    """Open the built file in Microsoft Word, update the table of contents and the other fields, save it: a reader then
-    sees page numbers without pressing F9 first. Word picks up fonts installed while it runs only after a restart."""
-    import time
-    name = target.name
-    try:
-        if sys.platform == "darwin":
-            # opened through Launch Services, Word's sandbox may write the file; an AppleScript open is refused
-            subprocess.run(["open", "-a", "Microsoft Word", str(target)], check=True, capture_output=True)
-            for _ in range(60):
-                names = subprocess.run(["osascript", "-e", 'tell application "Microsoft Word" to get name of documents'],
-                                       capture_output=True, text=True).stdout
-                if name in names:
-                    break
-                time.sleep(1)
-            else:
-                raise ToolError(f"Word did not open {name} within a minute")
-            time.sleep(2)  # the document finishes its layout before the fields count pages
-            proc = subprocess.run(["osascript", "-", name], input=WORD_MAC, capture_output=True, text=True, timeout=600)
-        elif sys.platform == "win32":
-            # powershell -Command passes no further arguments to $args, so Word got no file: the path goes by environment
-            proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WORD_WINDOWS],
-                                  env={**os.environ, "PPP_WORD_FILE": str(target)}, capture_output=True, text=True, timeout=600)
-        else:
-            raise ToolError("--word needs Microsoft Word on macOS or Windows")
-    except (OSError, subprocess.SubprocessError) as ex:
-        raise ToolError(f"Word could not update {name}: {ex}")
-    if proc.returncode:
-        raise ToolError(f"Word could not update {name}: {(proc.stderr or proc.stdout).strip()}")
-    print(f"{name}: fields updated in Word, {proc.stdout.strip()} pages")
-    return 0
+def _template(root: Path, given: str) -> str:
+    """The template named, else the project's own docs/handbook/template.docx, else none: the neutral look. Never the
+    template of bi-design by itself: its folder lies in every copy of ppp, chosen or not (PLUGIN PL-24, PL-26)."""
+    if given:
+        if not (root / given).is_file():
+            raise ToolError(f"Template not found: {root / given}")
+        return str(root / given)
+    own = root / "docs" / "handbook" / "template.docx"
+    return str(own) if own.is_file() else ""
 
 
 def cmd_init(a) -> int:
@@ -1617,9 +1565,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--role", default="", help="handbook: only the sections for this role; walks: only the walks of this role")
     c.add_argument("--kind", default="handbook", choices=("handbook", "quick", "exercises", "deck"), help="handbook (default), quick guide or exercise sheet, from the chapters of that kind; deck: a compact training deck of the role in the corporate design (handbook chapters with one slide per task, quick guide, exercises with hidden solutions), built with bippt of the plugin bi-design")
     c.add_argument("--bippt", default="", help="deck: path to bippt.py of the plugin bi-design (default: found from PPP_BIPPT or the installed plugins); - writes the spec only")
-    c.add_argument("--orientation", default="", choices=("", "portrait", "landscape"), help="page orientation of every section (default: as the template has it)")
-    c.add_argument("--word", action="store_true", help="then open the file in Microsoft Word (macOS or Windows), update table of contents and fields, save it and print its pages")
-    c.add_argument("--template", default="", help="Word template to fill, its styles apply")
+    c.add_argument("--orientation", default="", choices=("", "portrait", "landscape"), help="page orientation of every section (default: as the template has it; the neutral look is portrait)")
+    c.add_argument("--word", action="store_true", help="then open the file in Microsoft Word (macOS or Windows), update table of contents and fields and save it; on Windows also draw every page as a picture to exchange/pages/<file>/ (page-NNN.png and overview-N.png)")
+    c.add_argument("--template", default="", help="Word template to fill, its styles apply (default: docs/handbook/template.docx if the project has one, else the neutral look)")
 
     # one call of ppp --help shows every command with its options
     usages = "\n".join(c.format_usage().replace("usage: ", "  ", 1).rstrip() for c in sub.choices.values())

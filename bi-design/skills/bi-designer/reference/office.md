@@ -51,8 +51,12 @@ for i, s in enumerate(chart.plots[0].series):
   – the styles below, A4 landscape so that screenshots stay legible, logo Dark Green top right, footer
   `<title> | ONLY FOR INTERNAL USE | <page>`, the title from the field `TITLE`: set `core_properties.title`. German Word
   found no style "Title" behind `STYLEREF "Title"` and printed an error in the footer. Open it with `Document(<template>)` and
-  only fill content; a ppp project copies it to `docs/handbook/template.docx` for `ppp guide --template`.
-  `bippt wordvorlage <BrandDesign> -o vorlagen/BI_Vorlage_Handbuch.docx` builds it anew.
+  only fill content; a ppp project copies it to `docs/handbook/template.docx`, where `ppp guide` takes it by itself.
+  It defines every style `ppp guide` fills (Title, Subtitle, Heading 1–3, TOC Heading, Caption, List Bullet, `ppp Step`,
+  `ppp Legend`, `ppp Note`, `ppp Table`), so a guide is in the brand throughout; the text colour sits in the document
+  defaults, since a colour in Normal beats the white head row of `ppp Table`.
+  `bippt wordvorlage <BrandDesign|vorlagen/BI_Vorlage_Handbuch.docx> -o vorlagen/BI_Vorlage_Handbuch.docx` builds it
+  anew; without the BrandDesign folder the logo comes from the template named.
 - python-docx's default template gives headings and body theme fonts (`asciiTheme`), which Word takes before the font
   name: remove them, as `bippt wordvorlage` does, or Calibri shows instead of Boehringer Forward.
 - Headings Dark Green (H1 22 pt, H2 18 pt, H3 14 pt), body Black 11 pt, links Dark Blue.

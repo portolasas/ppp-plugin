@@ -2,6 +2,13 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.30.1 (2026-12-01)
+- ppp guide --word hängt nicht mehr fest: Word läuft ohne Dialoge und Makros, meldet seine Prozess-ID und jeden Schritt; nach drei Minuten ohne Zeichen beendet ppp genau diese Word-Instanz und keine andere. Bisher blieb ein verstecktes Word mit der offenen Datei zurück
+- ppp guide --word zeichnet unter Windows jede Seite aus dem Word-Layout nach exchange/pages/<datei>/ (page-NNN.png, overview-N.png mit mehreren Seiten); der Agent sieht die Seiten ohne eigenes Word-Skript und ohne PDF-Export, der am Firmenrechner bis zu 53 Minuten hing (GEN-20261201-WIN-02). Kopf- und Fußzeilenfelder werden nach dem letzten Umbruch aktualisiert; macOS nennt nur, dass es dort keine Seitenbilder gibt
+- ppp guide nimmt ohne --template die Vorlage des Projekts docs/handbook/template.docx, sonst das neutrale Aussehen, und nennt in der Zeile Look:, was es genommen hat; eine fehlende --template ist ein klarer Fehler, eine Vorlage mit eigenem Text eine Warnung
+- ppp guide: das Aussehen kommt nur aus Formatvorlagen (Title, Subtitle, Heading 1-3, TOC Heading, Caption, List Bullet, ppp Step, ppp Legend, ppp Note, ppp Table); fehlt einer Vorlage eine davon, ergänzt ppp sie neutral statt mit KeyError abzubrechen. Die Word-Vorlage von bi-design definiert alle im Markendesign
+- ppp guide: neutrales Aussehen überarbeitet: A4 hoch, Calibri in Grautönen, Titelseite im Handbuch (Zeilen bis zum Inhaltsverzeichnis als Untertitel), Inhaltsverzeichnis mit Überschrift auf neuer Seite, Titel in der Kopfzeile, Seite X von Y in der Fußzeile, Hinweiskasten, Tabellenkopf grau hinterlegt, Tabellenzeilen ohne Abstand danach
+
 ## 0.30.0 (2026-12-01)
 - ppp walk: zwischen zwei Aktionen reichen 0,6 s ohne sichtbare Änderung; die vollen 2,5 s gelten vor einem Bild, am Ende des Laufs und bei wait, und ein Bild nach kurzer Ruhe wartet nur den Rest. In zwölf Läufen am Firmenrechner gingen 1.141 von 1.887 s in die Ruhezeit. PPP_WALK_BETWEEN setzt die Sekunden
 - ppp walk: nach einer gescheiterten Erwartung sieht jede weitere im selben Lauf höchstens 5 s hin; ein Lauf hatte fünfmal 30 s auf eine Kampagne gewartet, die es nicht mehr gab

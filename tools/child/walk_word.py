@@ -1,6 +1,10 @@
 """Child process of ppp guide: builds a Word guide from a handbook in Markdown or from walk files, with the walks'
 pictures. From one handbook in Markdown it builds the whole handbook, the handbook of one role, a quick guide or an
-exercise sheet (options role and kind). Argument: options as JSON."""
+exercise sheet (options role and kind). Argument: options as JSON.
+
+The look comes from styles (STYLES), never from formatting in the text: a template defines them, and ppp adds the ones it
+lacks in the neutral look. bi-design's Word template defines all of them in the brand, so a brand template fits without
+code of its own (user, 2026-12-01: a blank template the brand fills, ppp fills with content)."""
 from __future__ import annotations
 
 import copy
@@ -12,9 +16,10 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
-from docx.enum.text import WD_BREAK
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Emu, Pt, RGBColor
 
 from ppplib import walk as W
@@ -40,7 +45,16 @@ IMAGE = re.compile(r"^!\[([^\]]*)\]\(([^)\s]+)\)$")
 HEADINGS = {"#": "Title", "##": 1, "###": 2, "####": 3}
 LEVEL = {"#": 0, "##": 1, "###": 2, "####": 3}
 TITLE_FIELD = re.compile(r'^\s*(STYLEREF\s+"?(Title|Titel)"?|TITLE)\s*$', re.I)
-GREY = RGBColor(0x5C, 0x5B, 0x59)
+PAGE_OF = {"de": ("Seite ", " von "), "en": ("Page ", " of ")}
+CONTENTS = {"de": "Inhalt", "en": "Contents"}
+
+# The styles of a guide (PLUGIN PL-21). bi-design's bippt wordvorlage defines each of them in the brand; a test keeps
+# its template and this list equal. List Bullet needs a numbering a template brings: without it a list item is a plain
+# paragraph.
+STYLES = ("Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "TOC Heading", "Caption", "List Bullet",
+          "ppp Step", "ppp Legend", "ppp Note", "ppp Table")
+INK, MUTED, BAR, RULE, FILL = "1F1F1F", "595959", "8C8C8C", "BFBFBF", "F2F2F2"  # the neutral look: greys, no colour
+FONT = "Calibri"  # in every Word on Windows and macOS
 
 
 def paragraph(doc, text: str, style: str | None = None):
@@ -60,41 +74,152 @@ def keep_with_next(par) -> None:
 
 
 def step_paragraph(doc, number: int, text: str):
-    """A numbered step with a hanging indent: the number stands out, the text lines up beside it."""
-    par = paragraph(doc, f"{number}. {text}")
-    par.paragraph_format.left_indent = Cm(0.75)
-    par.paragraph_format.first_line_indent = Cm(-0.75)
-    par.paragraph_format.space_before = Pt(6)
-    return par
+    """A numbered step with a hanging indent (style ppp Step): the number stands out, the text lines up beside it."""
+    return paragraph(doc, f"{number}. {text}", "ppp Step")
 
 
 def legend_paragraph(doc, labels: list[tuple[int, str]]):
-    """The legend of a picture's frames in one line, set apart from the steps: smaller, grey and indented."""
-    par = paragraph(doc, " · ".join(f"({number}) {label}" for number, label in labels))
-    par.paragraph_format.left_indent = Cm(0.75)
-    par.paragraph_format.space_after = Pt(0)
-    for run in par.runs:
-        run.font.size = Pt(9)
-        run.font.color.rgb = GREY
-    return par
+    """The legend of a picture's frames in one line, set apart from the steps (style ppp Legend)."""
+    return paragraph(doc, " · ".join(f"({number}) {label}" for number, label in labels), "ppp Legend")
 
 
 def note_paragraph(doc, text: str):
-    """A line '> text' as a box: shaded, with a bar on the left, for a note or a warning."""
-    par = paragraph(doc, text)
-    ppr = par._p.get_or_add_pPr()
-    borders = OxmlElement("w:pBdr")
-    left = OxmlElement("w:left")
-    for key, value in (("w:val", "single"), ("w:sz", "24"), ("w:space", "8"), ("w:color", "8C8C8C")):
-        left.set(qn(key), value)
-    borders.append(left)
-    ppr.append(borders)
-    shading = OxmlElement("w:shd")
-    for key, value in (("w:val", "clear"), ("w:color", "auto"), ("w:fill", "F2F2F2")):
-        shading.set(qn(key), value)
-    ppr.append(shading)
-    par.paragraph_format.left_indent = Cm(0.3)
-    return par
+    """A line '> text' as a box for a note or a warning (style ppp Note: shaded, with a bar on the left)."""
+    return paragraph(doc, text, "ppp Note")
+
+
+def _own_style(doc, xml: str) -> None:
+    """A style of ppp from its XML; {normal} becomes the ID of the template's Normal, which German Word calls Standard."""
+    normal = doc.styles["Normal"].style_id if "Normal" in doc.styles else "Normal"
+    doc.styles.element.append(parse_xml(xml.replace("{w}", nsdecls("w")).replace("{normal}", normal)))
+
+
+OWN_STYLES = {
+    "ppp Step": '<w:style {w} w:type="paragraph" w:customStyle="1" w:styleId="pppStep"><w:name w:val="ppp Step"/>'
+                '<w:basedOn w:val="{normal}"/><w:qFormat/><w:pPr><w:spacing w:before="120"/>'
+                '<w:ind w:left="425" w:hanging="425"/></w:pPr></w:style>',
+    "ppp Legend": '<w:style {w} w:type="paragraph" w:customStyle="1" w:styleId="pppLegend"><w:name w:val="ppp Legend"/>'
+                  '<w:basedOn w:val="{normal}"/><w:qFormat/><w:pPr><w:spacing w:after="0"/><w:ind w:left="425"/></w:pPr>'
+                  f'<w:rPr><w:color w:val="{MUTED}"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr></w:style>',
+    "ppp Note": '<w:style {w} w:type="paragraph" w:customStyle="1" w:styleId="pppNote"><w:name w:val="ppp Note"/>'
+                '<w:basedOn w:val="{normal}"/><w:qFormat/><w:pPr>'
+                f'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="{BAR}"/></w:pBdr>'
+                f'<w:shd w:val="clear" w:color="auto" w:fill="{FILL}"/><w:spacing w:before="120" w:after="120"/>'
+                '<w:ind w:left="170" w:right="170"/></w:pPr></w:style>',
+    "ppp Table": '<w:style {w} w:type="table" w:customStyle="1" w:styleId="pppTable"><w:name w:val="ppp Table"/>'
+                 '<w:uiPriority w:val="59"/><w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblBorders>'
+                 + "".join(f'<w:{side} w:val="single" w:sz="4" w:space="0" w:color="{RULE}"/>'
+                           for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+                 + '</w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/>'
+                 '<w:bottom w:w="40" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+                 '<w:tblStylePr w:type="firstRow"><w:rPr><w:b/></w:rPr>'
+                 f'<w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="{FILL}"/></w:tcPr></w:tblStylePr></w:style>',
+}
+
+
+def ensure_styles(doc) -> list[str]:
+    """Add the styles of STYLES the document lacks, in the neutral look, and name them. A template made in Word knows
+    Heading 1 only once it is used: add_heading then broke off with a KeyError."""
+    added = []
+    for name in STYLES:
+        if name in doc.styles or name == "List Bullet":
+            continue
+        added.append(name)
+        if name in OWN_STYLES:
+            _own_style(doc, OWN_STYLES[name])
+            continue
+        style = doc.styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
+        style.base_style = doc.styles["Normal"] if "Normal" in doc.styles else None
+        style.quick_style = True
+        if name == "TOC Heading":  # looks like Heading 1, but outline level 9 keeps it out of the contents
+            style.base_style = doc.styles["Heading 1"]
+        size, level = {"Title": (28, None), "Subtitle": (14, None), "Heading 1": (18, 0), "Heading 2": (14, 1),
+                       "Heading 3": (12, 2), "TOC Heading": (18, 9), "Caption": (9, None)}[name]
+        style.font.size = Pt(size)
+        style.font.bold = level is not None
+        if level is not None:
+            style.paragraph_format.keep_with_next = True
+            style.paragraph_format.space_before = Pt(12)
+            outline = OxmlElement("w:outlineLvl")  # the table of contents finds a heading by its outline level
+            outline.set(qn("w:val"), str(level))
+            style.element.get_or_add_pPr().append(outline)
+        if name in ("Subtitle", "Caption"):
+            style.font.color.rgb = RGBColor.from_string(MUTED)
+    return added
+
+
+def _field(par, instruction: str, shown: str) -> None:
+    """A field such as PAGE in a header or footer; Word fills it when it lays out the page, in the look of the
+    paragraph's style: a look of the field's own run is lost then."""
+    field = OxmlElement("w:fldSimple")
+    field.set(qn("w:instr"), instruction)
+    field.append(parse_xml(f'<w:r {nsdecls("w")}><w:t xml:space="preserve">{shown}</w:t></w:r>'))
+    par._p.append(field)
+
+
+def neutral_look(doc, language: str) -> None:
+    """The look without a template: A4, Calibri, greys only, the title in the header, page X of Y in the footer. The
+    styles of python-docx's own template are blue Cambria with a line below the title."""
+    section = doc.sections[0]
+    section.page_width, section.page_height = Cm(21), Cm(29.7)
+    section.left_margin = section.right_margin = Cm(2.2)
+    section.top_margin, section.bottom_margin = Cm(2.2), Cm(2.0)
+    for rfonts in doc.styles.element.iter(qn("w:rFonts")):  # a theme font comes before the font name in Word
+        for key in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+            rfonts.attrib.pop(qn(key), None)
+    normal = doc.styles["Normal"]
+    normal.font.name, normal.font.size = FONT, Pt(11)
+    # the text colour in the document defaults: a colour in Normal would beat the colour of a table style's head row
+    rpr = doc.styles.element.find(qn("w:docDefaults")).find(qn("w:rPrDefault")).find(qn("w:rPr"))
+    rpr.get_or_add_color().set(qn("w:val"), INK)  # where the schema wants it, before sz and lang
+    normal.paragraph_format.space_after = Pt(6)
+    looks = {"Title": (30, False, INK, 0, 12), "Subtitle": (14, False, MUTED, 0, 6), "Heading 1": (18, True, INK, 18, 6),
+             "Heading 2": (14, True, INK, 12, 4), "Heading 3": (12, True, INK, 10, 2), "Caption": (9, False, MUTED, 2, 8)}
+    for name, (size, bold, color, before, after) in looks.items():
+        style = doc.styles[name]
+        style.font.name, style.font.size, style.font.bold = FONT, Pt(size), bold
+        style.font.italic = False
+        style.font.color.rgb = RGBColor.from_string(color)
+        style.paragraph_format.space_before, style.paragraph_format.space_after = Pt(before), Pt(after)
+    ppr = doc.styles["Title"].element.find(qn("w:pPr"))
+    if ppr is not None and ppr.find(qn("w:pBdr")) is not None:
+        ppr.remove(ppr.find(qn("w:pBdr")))
+    for name in ("Header", "Footer"):
+        if name in doc.styles:
+            doc.styles[name].font.size, doc.styles[name].font.color.rgb = Pt(9), RGBColor.from_string(MUTED)
+    head = section.header.paragraphs[0]
+    head.style = "Header"
+    head.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    _field(head, "TITLE", "")
+    foot = section.footer.paragraphs[0]
+    foot.style = "Footer"
+    foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    before, between = PAGE_OF.get(language, PAGE_OF["en"])
+    for text, field in ((before, "PAGE"), (between, "NUMPAGES")):
+        foot.add_run(text)
+        _field(foot, field, "1")
+
+
+def template_text(doc) -> bool:
+    """A template with text or tables of its own: the guide would come after them."""
+    body = doc.element.body
+    return any(p.text.strip() for p in doc.paragraphs) or body.find(qn("w:tbl")) is not None
+
+
+def cover(doc, par, state: dict) -> None:
+    """The title opens a page of its own in a handbook; what stands between title and table of contents or first
+    chapter (a version line) stays on it as Subtitle."""
+    if state.get("cover") is None:
+        return
+    par.paragraph_format.space_before = Cm(6)
+    state["cover"] = "open"
+
+
+def end_cover(par, state: dict) -> None:
+    """The table of contents or the first chapter starts on a new page after the title page."""
+    if state.get("cover") == "open":
+        par.paragraph_format.page_break_before = True
+        state["cover"] = "done"
 
 
 def title_fields(doc, title: str) -> None:
@@ -221,7 +346,7 @@ def steps(doc, root: Path, path: Path, walk: dict, state: dict, pictures: bool =
 
 def chapter(doc, root: Path, path: Path, state: dict) -> None:
     walk = W.load(path)
-    doc.add_heading(walk.get("title") or W.name_of(path), level=1)
+    end_cover(doc.add_heading(walk.get("title") or W.name_of(path), level=1), state)
     if W.role_name(walk):
         paragraph(doc, f"**{state['role']}: {W.role_name(walk)}**")
     if walk.get("intro"):
@@ -249,10 +374,12 @@ def table(doc, rows: list[str], state: dict | None = None) -> None:
     shares = [w / sum(weights) for w in weights]
     for c, column in enumerate(grid.columns):
         column.width = Emu(int(usable * shares[c]))
-    try:
-        grid.style = "Table Grid"
-    except (KeyError, ValueError):
-        pass
+    grid.style = "ppp Table"
+    look = grid._tbl.tblPr.find(qn("w:tblLook"))
+    if look is not None:  # the head row takes the style's first row; no column of its own, rows banded if the style says so
+        for key, value in (("w:val", "0420"), ("w:firstRow", "1"), ("w:firstColumn", "0"), ("w:lastRow", "0"),
+                           ("w:lastColumn", "0"), ("w:noHBand", "0"), ("w:noVBand", "1")):
+            look.set(qn(key), value)
     for r, row in enumerate(cells):
         trpr = grid.rows[r]._tr.get_or_add_trPr()
         trpr.append(OxmlElement("w:cantSplit"))  # a row stays on one page
@@ -263,6 +390,7 @@ def table(doc, rows: list[str], state: dict | None = None) -> None:
         for c, text in enumerate(row):
             cell = grid.cell(r, c)
             cell.text = ""
+            cell.paragraphs[0].paragraph_format.space_after = Pt(0)  # the space after Normal made every row tall
             for number, part in enumerate(re.split(r"\*\*", text)):
                 if part:
                     cell.paragraphs[0].add_run(part).bold = r == 0 or number % 2 == 1
@@ -420,7 +548,8 @@ def markdown(doc, root: Path, source: Path, state: dict, role: str = "", kind: s
             if item["note"]:
                 par = note_paragraph(doc, joined)
             else:
-                par = paragraph(doc, joined, item["style"])
+                on_cover = state.get("cover") == "open" and item["style"] is None
+                par = paragraph(doc, joined, "Subtitle" if on_cover else item["style"])
             if joined.rstrip().rstrip("*").endswith(":") or kind == "exercises":
                 keep_with_next(par)  # a lead-in such as "If something goes wrong:" stays with its list
             together["last"] = par
@@ -445,6 +574,8 @@ def markdown(doc, root: Path, source: Path, state: dict, role: str = "", kind: s
             if role and W.role_name(walk) and W.role_name(walk) != role:
                 state["notes"].append(f"chapter '{chapter['title']}' shows walk {path.stem} of role {W.role_name(walk)} "
                                       f"in the guide for role {role}")
+            if state.get("cover") == "open":
+                end_cover(paragraph(doc, ""), state)
             steps(doc, root, path, walk, state, pictures=kind != "quick")
             state["walks"] += 1
             chapter["walk"] = True
@@ -452,9 +583,13 @@ def markdown(doc, root: Path, source: Path, state: dict, role: str = "", kind: s
             flush()
             field = OxmlElement("w:fldSimple")
             field.set(qn("w:instr"), 'TOC \\o "1-3" \\h \\z \\u')
+            # the heading carries the new page: Word replaces the paragraph of the field when it fills the contents
+            end_cover(paragraph(doc, CONTENTS.get(state["language"], CONTENTS["en"]), "TOC Heading"), state)
             doc.add_paragraph()._p.append(field)
         elif PAGEBREAK.match(line):
             flush()
+            if state.get("cover") == "open":
+                state["cover"] = "done"  # the handbook breaks the page itself
             doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
         elif line.startswith("<!--"):
             flush()
@@ -471,9 +606,11 @@ def markdown(doc, root: Path, source: Path, state: dict, role: str = "", kind: s
             if HEADINGS[mark] == "Title":
                 if not state.get("title"):  # a --title replaces the handbook's own
                     state["title"] = plain(title) + (f" – {role}" if role else "")
-                    paragraph(doc, state["title"], "Title")
+                    cover(doc, paragraph(doc, state["title"], "Title"), state)
             else:
-                keep_with_next(doc.add_heading(plain(title), level=HEADINGS[mark]))
+                heading = doc.add_heading(plain(title), level=HEADINGS[mark])
+                keep_with_next(heading)
+                end_cover(heading, state)
                 state["sections"] += 1
         elif line.startswith("|"):
             flush()
@@ -533,15 +670,23 @@ def orient(doc, orientation: str) -> None:
 
 def main(options: dict) -> int:
     root = Path(options["root"])
-    doc = Document(options["template"]) if options.get("template") else Document()
+    language = options.get("language", "en")
+    template = options.get("template", "")
+    doc = Document(template) if template else Document()
+    if not template:
+        neutral_look(doc, language)
+    added = ensure_styles(doc)
     if options.get("orientation"):
         orient(doc, options["orientation"])
-    language = options.get("language", "en")
     role, kind = options.get("role", ""), options.get("kind", "handbook")
     state = {"count": 0, "walks": 0, "sections": 0, "warnings": [], "notes": [], "texts": [], "language": language,
-             "figure": FIGURE.get(language, FIGURE["en"]), "role": ROLE.get(language, ROLE["en"])}
+             "figure": FIGURE.get(language, FIGURE["en"]), "role": ROLE.get(language, ROLE["en"]),
+             "cover": "" if kind == "handbook" else None}
+    if template and template_text(doc):
+        state["warnings"].append(f"the template {Path(template).name} has text of its own; the guide follows it. A "
+                                 "template holds styles, page, header and footer only: ppp builds title page and contents")
     if options.get("title"):
-        paragraph(doc, options["title"], "Title")
+        cover(doc, paragraph(doc, options["title"], "Title"), state)
         state["title"] = options["title"]
     try:
         if options.get("markdown"):
@@ -567,6 +712,8 @@ def main(options: dict) -> int:
         state["warnings"].append(f"the quick guide has {sum(len(t) for t in state['texts'])} characters, more than about "
                                  f"one page ({QUICK_CHARS}); keep the few tasks the role needs at work")
     lint(state)
+    if state.get("cover") == "done" and not template:
+        doc.sections[0].different_first_page_header_footer = True  # the title page has neither
     if state.get("title"):
         title_fields(doc, state["title"])
     target = Path(options["out"])
@@ -579,13 +726,25 @@ def main(options: dict) -> int:
     if options.get("markdown"):
         scope = (f" for role {role}" if role else "") + (f", {kind}" if kind != "handbook" else "")
         print(f"{target}: {state['sections']} sections, {state['walks']} walks, {state['count']} pictures{scope}")
-        for note in state["notes"]:
-            print(f"NOTE: {note}")
-        for warning in state["warnings"]:
-            print(f"WARN: {warning}")
     else:
         print(f"{target}: {state['walks']} chapters, {state['count']} pictures")
+    print(look_line(root, template, added))
+    for note in state["notes"]:
+        print(f"NOTE: {note}")
+    for warning in state["warnings"]:
+        print(f"WARN: {warning}")
     return 0
+
+
+def look_line(root: Path, template: str, added: list[str]) -> str:
+    """Which look the guide got, so nobody has to guess whether the project's template was taken."""
+    if not template:
+        return "Look: neutral (no template; ppp takes docs/handbook/template.docx when the project has one)"
+    try:
+        shown = Path(template).relative_to(root).as_posix()
+    except ValueError:
+        shown = template
+    return f"Look: template {shown}" + (f"; styles it lacks, added in the neutral look: {', '.join(added)}" if added else "")
 
 
 if __name__ == "__main__":
