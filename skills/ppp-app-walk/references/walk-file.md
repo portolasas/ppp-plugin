@@ -5,8 +5,9 @@ The fields and actions of a walk for `ppp walk`. `ppp walk <file> --check` check
 ## Fields
 - `title`, `intro`: chapter title and lead-in of a guide.
 - `url`: the play URL.
-- `ready`: waits for content in `control`, presses `refresh` when it stays empty and stops with an error instead of an empty picture. The first start of a fresh profile showed an empty list [B].
-- `viewports`: the first gives the pictures in `out`, further ones land in a subfolder and serve the review. Without `out` pictures go to `exchange/walks/<name>/`, outside git.
+- `ready`: `control` is a control the start screen shows with content by itself; the start ends when it has content and the app is quiet, and without content within `--timeout` the walk stops with an error instead of an empty picture. `refresh` is a button for a `control` that may stay empty, as a list did on the first start of a fresh profile [B]: the walk presses it after about 5 s beside the empty control, and once more later.
+  - An info line names a start whose `control` had content only after the press. When `control` sits behind that button, as a label in a closed menu does, name a control of the start screen instead. Keep the button where `role.identity` needs it (roles.md).
+- `viewports`: the first gives the pictures in `out`, further ones land in a subfolder and serve the layout review; they are skipped for a walk that writes, with `--first-viewport`, and after errors in the first. Without `out` pictures go to `exchange/walks/<name>/`, outside git.
 - `mask`: a grey box over each named control with personal data; a mask that never matches is an error. Every picture shows the app's frame only: the player around it shows the signed-in user's name and photo, where no mask reaches [B] (PAPPS-20261103-WIN-05).
 - `markColor`: the colour of the frames.
 - `ignore`: controls whose findings are intended. `"check": false` on a `shot` skips its measurement.

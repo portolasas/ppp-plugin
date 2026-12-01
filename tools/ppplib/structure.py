@@ -811,10 +811,13 @@ def keep(root: Path, names: list[str]) -> list[str]:
             raise ToolError(f"{rel} is the folder of the module {parts[1]}: kept outside git it would stay there after the "
                             f"module is activated. To work with it, add {parts[1]} to modules in project.json; ppp check "
                             "then checks it. Material of the user goes into a folder of its own, such as inputs/.")
-        if not _deviation(root, rel, config):
+        tracked = not repo or bool(gitutil.git(root, "ls-files", "--", rel).strip())
+        # a ZIP the user committed on purpose is what ppp check names too (learning session 01.12.: a transfer ZIP kept
+        # in git for the second computer stayed an error for six sessions, and the agent stopped before the import)
+        zip_in_git = repo and tracked and target.is_file() and rel.lower().endswith(".zip")
+        if not zip_in_git and not _deviation(root, rel, config):
             raise ToolError(f"{rel} is part of the structure: ppp keep takes only what ppp check names as outside it, so "
                             "no working copy, package, decision or environment file drops out of git and the backup.")
-        tracked = not repo or bool(gitutil.git(root, "ls-files", "--", rel).strip())
         if tracked:
             same = [e for e in extra if e.strip("/").casefold() == rel.casefold()]
             if not same:
@@ -1075,10 +1078,12 @@ def _git_settings(root: Path, config: dict, modules: list[str], in_git: bool, re
             rep.error("S exchange/ must be in .gitignore; when its ZIPs must reach another computer: "
                       "ppp storage --exchange git")
         tracked = gitutil.git(root, "ls-files", "-z").decode("utf-8").split("\0")
-        zips = [t for t in tracked if t.lower().endswith(".zip") and not (in_git and t.startswith("exchange/"))]
+        zips = [t for t in tracked if t.lower().endswith(".zip") and not (in_git and t.startswith("exchange/"))
+                and not _kept(root, t)]
         if zips:
             rep.error(f"S ZIPs in git ({len(zips)}), e.g. {zips[0]}; ZIPs belong in exchange/"
-                      + ("" if in_git else ", which travels through git only with ppp storage --exchange git"))
+                      + ("" if in_git else ", which travels through git only with ppp storage --exchange git")
+                      + f"; one the user keeps in git on purpose: ppp keep {zips[0]}")
         data = [t for t in tracked if t.endswith((".pbi/cache.abf", ".pbi/localSettings.json"))]
         if data:
             rep.error(f"S Power BI data files in git ({len(data)}), e.g. {data[0]}; remove them with git rm --cached")
@@ -1226,15 +1231,24 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
             if not p.name.startswith(".") and p.name not in DOCS_DIRS and not _kept(root, f"docs/{p.name}"):
                 rep.warn(f"S docs/{p.name}: docs/ usually holds {', '.join(DOCS_DIRS)} (ppp keep docs/{p.name} keeps it)")
 
+    # one line for all stale walks: they wait for the last open package (GEN-20261201-WIN-01), and 33 lines of them
+    # stood at every session start of a delivery (learning session 01.12.)
     handbook = root / "docs" / "handbook" / "walks"
+    stale = []
     for p in sorted(handbook.glob("*.json")) if handbook.is_dir() else []:
         try:
             changed = walkfile.stale_screens(root, p)
         except (ToolError, ValueError):
             continue
         if changed:
-            rep.warn(f"S handbook walk {p.stem}: {', '.join(changed)} changed since its pictures; run ppp walk "
-                     f"{gitutil.rel(root, p)} again and rebuild the Word files with ppp guide")
+            stale.append((p, changed))
+    if stale:
+        p, changed = stale[0]
+        more = [q.stem for q, _ in stale[1:]]
+        rep.warn(f"S handbook walk {p.stem}: {', '.join(changed)} changed since its pictures"
+                 + (f"; so did the screens of {len(more)} more walks ({', '.join(more)})" if more else "")
+                 + "; at the close of the last open package in the delivery, run each again (ppp walk "
+                 f"{gitutil.rel(root, p.parent)}/<name>.json) and rebuild the handbook outputs with ppp guide")
 
     # STATE.md, CLAUDE.md
     state = root / "STATE.md"

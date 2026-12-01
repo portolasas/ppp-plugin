@@ -466,6 +466,8 @@ def _walk_path(root: Path, given: str) -> Path:
 
 
 def cmd_walk(a) -> int:
+    import time
+    began = time.time()  # the player counts its own start into the time it reports
     root = find_root(a.project)
     path = _walk_path(root, a.file)
     rep = walk.check_file(root, path)
@@ -491,7 +493,8 @@ def cmd_walk(a) -> int:
     work = out if a.video else work
     options = {"walk": str(path), "url": walk.resolved_url(root, str(loaded["url"])), "video": a.video, "out": str(out), "profile": str(profile), "diagnosis": str(diagnosis), "work": str(work),
                "screens": walk.screen_hashes(root, loaded),
-               "channel": a.channel, "headless": a.headless, "timeout": a.timeout, "signin": a.signin}
+               "channel": a.channel, "headless": a.headless, "timeout": a.timeout, "signin": a.signin,
+               "first": a.first_viewport, "began": began}
     return _child(TOOLS / "child" / "walk_browser.py", [json.dumps(options)], root, TOOLS)
 
 
@@ -989,6 +992,11 @@ def cmd_new(a) -> int:
     else:
         path = structure.new(root, a.kind, a.title, "WIN" if sys.platform == "win32" else "MAC")
     print(f"Created {gitutil.rel(root, path)}")
+    if a.kind == "lesson":
+        # learning session 01.12.: asked to make a wish the standard of ppp, an agent wrote the lesson and then changed
+        # and pushed ppp's own repository; the user had meant the proposal alone
+        print("A proposal: fill it in and commit it with the project. The learning session of ppp builds lessons into the "
+              "plugin, a wish of the user about ppp itself included; ppp's own files stay as they are until then.")
     return 0
 
 
@@ -1598,8 +1606,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--channel", default="msedge", help="installed browser (default: msedge)")
     c.add_argument("--headless", action="store_true", help="without a window; company sign-in usually needs the window")
     c.add_argument("--profile", default="", help="browser profile folder (default: ~/.ppp/edge-profile, per role ~/.ppp/edge-profile-<role>)")
-    c.add_argument("--timeout", type=float, default=90, help="seconds to wait for the app at the start and for content or a control at each step (default: 90)")
-    c.add_argument("--signin", type=float, default=600, help="seconds to wait while a sign-in page is open, for the user to sign in (default: 600)")
+    c.add_argument("--first-viewport", action="store_true", help="run in the first viewport only: enough for expected values; a layout review runs in all viewports of the walk. A further viewport is skipped anyway after errors in the first")
+    c.add_argument("--timeout", type=float, default=90, help="upper bound in seconds of each wait, for the app at the start and for content or a control at a step (default: 90); a wait ends as soon as the app is quiet, so a lower value saves no time")
+    c.add_argument("--signin", type=float, default=600, help="seconds to wait while a sign-in page stays open, for the user to sign in (default: 600); single sign-on passing through it needs no wait")
 
     c = command("guide", cmd_guide, "Build a Word guide from a handbook in Markdown that names its walks with <!-- walk: <name> -->, or from walk files, one chapter per walk; with the walks' pictures. From one handbook: the whole handbook, the handbook of a role (sections marked <!-- for: <roles> -->), a quick guide or an exercise sheet (chapters marked <!-- kind: quick|exercises -->), or the training deck of a role in PowerPoint (--kind deck). Needs the package python-docx.", False)
     c.add_argument("files", nargs="+", help="the handbook docs/handbook/<name>.md, or walk files in chapter order")

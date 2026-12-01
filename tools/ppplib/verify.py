@@ -58,6 +58,7 @@ REF_RX = re.compile(r"\b(outputs|body|actions|result|items|variables)\(\s*'([^']
 SET_VARIABLE = ("SetVariable", "AppendToArrayVariable", "AppendToStringVariable")
 CHANGE_VARIABLE = SET_VARIABLE + ("IncrementVariable", "DecrementVariable")
 SOLUTION_XML = "Other/Solution.xml"
+EXPRESSION_LIMIT = 8_192  # characters of one template expression, without the leading @ (PA-20261118-WIN-03)
 
 
 VOLATILE = re.compile(r"CanvasApps/[^/]+\.meta\.xml")
@@ -271,6 +272,14 @@ def check_flow(rep: Report, short: str, text: str, base_text: str | None, retry_
             rep.error(f"C9 {short} :: interpolation @{{ … }} not closed :: {_short(u)}")
         for e in found:
             n_expr += 1
+            # the import passes with a warning, the flow stays off, and only saving in the designer names the limit
+            # (PA-20261118-WIN-03: 9,125 characters, counted without the leading @)
+            if len(e) > EXPRESSION_LIMIT:
+                bad9 += 1
+                if bad9 <= 10:
+                    rep.error(f"C9 {short} :: {where} holds an expression of {len(e):,} characters, more than "
+                              f"{EXPRESSION_LIMIT:,}; the import passes, the flow stays off and cannot be saved. Shorten "
+                              f"repeated text or build parts in a Compose before it :: {_short(e)}")
             problem = flows.syntax_problem(e)
             if problem:
                 bad9 += 1

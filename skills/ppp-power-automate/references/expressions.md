@@ -39,5 +39,8 @@
 - VTT timing line: `trim()` the part after `-->` before cutting off the cue settings, otherwise `int()` fails on the leading blank [B]:
   `@first(split(trim(last(split(outputs('<Compose_TimingLine>'),'-->'))),' '))`
 
+## Length
+- One expression holds at most 8,192 characters, counted without the leading `@`. A longer one imports with the warning "Flow client error returned with status code", the flow stays off, and saving in the designer names the limit. `ppp verify` C9 reports it; shorten repeated text or build parts in a `Compose` before it [B] (PA-20261118-WIN-03).
+
 ## Performance
 - A sequential `Apply to each` over about 180 entries with shared variables took about 160 s; four indexed `Select` stages and one `Set variable` took under 3 s. Prefer pipelines of `Select` and `Filter array` over loops with appends. [B]

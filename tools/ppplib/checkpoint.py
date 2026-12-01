@@ -46,11 +46,28 @@ def _next_step(root: Path, quick: bool) -> str:
     except OSError:
         return ""
     body = structure._section(text, "Current change" if quick else "Next step")
-    for line in body.splitlines():
-        line = line.strip().strip("-* ").strip()
-        if line and not line.startswith("#"):
-            return "" if PLACEHOLDER.match(line) else line
-    return ""
+    lines = [line.strip().strip("-* ").strip() for line in body.splitlines()]
+    lines = [line for line in lines if line and not line.startswith("#")]
+    if not lines or PLACEHOLDER.match(lines[0]):
+        return ""
+    # a lead-in is no step: a first line ending in "Next:" sent a new chat to a state of weeks before (learning
+    # session 01.12.), so the line after it comes along
+    return f"{lines[0]} {lines[1]}" if lines[0].endswith(":") and len(lines) > 1 else lines[0]
+
+
+def _oversize(root: Path, name: str, quick: bool) -> str | None:
+    """The line for a state file over its budget: ppp check warned about it in six sessions and nobody shortened it,
+    so the stopping point, where the file is overwritten anyway, names it first (learning session 01.12.)."""
+    budget = structure.CHANGE_BUDGET if quick else structure.STATE_BUDGET
+    try:
+        size = len((root / name).read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    if size <= budget:
+        return None
+    return (f"DO FIRST: {name} has {size:,} characters, more than {budget:,}, and a new chat reads only its start. "
+            "Overwrite it with the state now: what is finished goes out (git keeps it; evidence belongs in the package's "
+            "tasks.md or in decisions/). Commit, then ppp checkpoint again.")
 
 
 def _first_package_done(root: Path) -> bool:
@@ -82,6 +99,9 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None)
     except (OSError, ValueError):
         mark = {}
     state = "CHANGE.md" if quick else "STATE.md"
+    oversize = _oversize(root, state, quick)
+    if oversize:
+        out.insert(0, oversize)
     if repo and not pause and mark.get("commit"):
         changed = gitutil.git(root, "diff", "--name-only", f"{mark['commit']}..HEAD", "--", state, check=False).strip()
         if not changed and not any(state in line for line in dirty):

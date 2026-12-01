@@ -2,6 +2,18 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.29.0 (2026-12-01)
+- ppp verify C9: ein Ausdruck mit mehr als 8.192 Zeichen (gezählt ohne das führende @) ist ein Fehler; der Import nahm ihn mit der Warnung „Flow client error returned with status code“ an, der Flow blieb aus und ließ sich nicht speichern (PA-20261118-WIN-03)
+- ppp walk schneller (Auswertung von neun Läufen am 25.11. und 1.12.): refresh wird nach rund 5 s gedrückt statt nach dem ganzen Timeout (Start in Sekunden statt Timeout plus 5 s); Ruhezeit nur nach Schritten, die die App ändern (click, type, key, hover, scroll, wait), expect und shot sehen sofort hin; --first-viewport für erwartete Werte, und nach Fehlern in der ersten Fenstergröße entfällt die zweite; eine Zeile time nennt, wohin die Sekunden gingen (auch in report.json); die Zeile zur Anmeldeseite kommt erst, wenn die Seite 8 s steht
+- ppp keep nimmt eine ZIP, die der Nutzer bewusst in Git hält; ppp check meldet sie dann nicht mehr als Fehler und nennt den Weg in der Meldung
+- ppp checkpoint: eine STATE.md über ihrem Budget steht als DO FIRST an erster Stelle, Karte und Startprompt kommen trotzdem; endet die erste Zeile des nächsten Schritts mit einem Doppelpunkt, nimmt der Startprompt die Folgezeile mit
+- ppp check nennt veraltete Handbuch-Walks in einer Zeile statt einer je Walk; die Regel aus 0.28.9 trägt ihre Lesson (GEN-20261201-WIN-01)
+- ppp-power-apps: IfError um den untypisierten Wert von ParseJSON gibt Typfehler in Studio; erst das Feld in Text umwandeln (PAPPS-20261125-WIN-01)
+- ppp new lesson sagt in seiner Ausgabe, dass die Lernsitzung von ppp die Lesson einbaut, auch einen Wunsch an ppp selbst, und die Dateien von ppp bis dahin unverändert bleiben
+
+## 0.28.9 (2026-12-01)
+- Handbuch und Schulung erst nach dem letzten offenen Paket einer Lieferung erneuern
+
 ## 0.28.8 (2026-11-28)
 - Kernregeln: ppp check am Sitzungsstart vor dem Lesen von Dateien und dem Laden eines Skills (feste Probe 28.11., Lauf nachher: ppp check erst als fünfter Aufruf)
 

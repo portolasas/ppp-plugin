@@ -19,6 +19,55 @@ from ppplib.report import Report
 # seconds without a change before a state counts as settled; the tests set less for their static stand-in page
 QUIET = float(os.environ.get("PPP_WALK_QUIET") or 2.5)
 SIGN_IN = ("login.microsoftonline.com", "login.microsoft.com", "login.live.com", "login.windows.net")
+# single sign-on passes through the sign-in host within seconds; only a page that stays this long is one the user has to
+# act on. Six of nine runs printed the line for a start nobody signed in for, and one of them cost a card (2026-12-01)
+SIGN_IN_STAYS = 8.0
+# seconds the refresh control is visible beside an empty ready control before the walk presses it. Every start had waited
+# the whole timeout for that press: 93 s at the default where the app itself took 8 s (2026-12-01)
+REFRESH_AFTER = 5.0
+# actions after which the app can change; an expect or a shot only looks at it
+ACTING = ("click", "type", "hover", "key", "scroll")
+PHASES = ("launch", "start", "app", "quiet", "pictures", "close")
+
+
+class Spent:
+    """Where the seconds of a run went: one phase runs at a time, and the wait for quiet at the end of a settle counts
+    as quiet whatever the phase."""
+
+    def __init__(self):
+        self.seconds = dict.fromkeys(PHASES, 0.0)
+        self.phase, self.since = "launch", time.monotonic()
+        self.starts: list[dict] = []
+
+    def enter(self, phase: str) -> None:
+        now = time.monotonic()
+        self.seconds[self.phase] += now - self.since
+        self.phase, self.since = phase, now
+
+    def quiet(self, seconds: float) -> None:
+        self.seconds["quiet"] += seconds
+        self.seconds[self.phase] -= seconds
+
+    def record(self) -> dict:
+        """For report.json: the phases in seconds, their sum, and each start with its presses of refresh."""
+        self.enter(self.phase)
+        seconds = {phase: round(max(self.seconds[phase], 0), 1) for phase in PHASES}
+        return {"total": round(sum(seconds.values()), 1), **seconds, "starts": self.starts}
+
+    @staticmethod
+    def line(record: dict) -> str:
+        notes = []
+        for start in record["starts"]:
+            if start.get("signIn"):
+                notes.append(f"{start['viewport']} sign-in page {start['signIn']:.0f} s")
+            if start.get("refreshAt"):
+                notes.append(f"{start['viewport']} refresh pressed at {' and '.join(f'{s:.0f}' for s in start['refreshAt'])} s")
+        parts = [f"{phase} {record[phase]:.0f}" + (f" ({'; '.join(notes)})" if phase == "start" and notes else "")
+                 for phase in PHASES]
+        return f"time {record['total']:.0f} s: {', '.join(parts)}"
+
+
+SPENT = Spent()
 
 SCAN = """() => {
   const ids = new Map();
@@ -160,17 +209,19 @@ EXPOSED = """el => {
 # effect (GEN-20261105-WIN-04)
 SCROLL_INTO_VIEW = """el => {
   const moved = window.__pppScrolled = window.__pppScrolled || [];
+  let scrolled = 0;
   for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
     const s = getComputedStyle(a), b = a.getBoundingClientRect();
     for (const [over, start, end, pos, size, edge] of [['overflowY', 'top', 'bottom', 'scrollTop', 'clientHeight', 'clientTop'],
                                                         ['overflowX', 'left', 'right', 'scrollLeft', 'clientWidth', 'clientLeft']]) {
       if (!/auto|scroll/.test(s[over])) continue;
       const r = el.getBoundingClientRect(), low = b[start] + a[edge], high = low + a[size];
-      if (r[start] < low || r[end] > high) moved.push([a, pos, a[pos]]);
+      if (r[start] < low || r[end] > high) { moved.push([a, pos, a[pos]]); scrolled++; }
       if (r[start] < low) a[pos] -= low - r[start];
       else if (r[end] > high) a[pos] += Math.min(r[end] - high, r[start] - low);
     }
   }
+  return scrolled;
 }"""
 
 SCROLL_BACK = """() => {
@@ -412,8 +463,9 @@ def settle(page, timeout: float) -> float:
         if state != last:
             last, since = state, time.monotonic()
         elif time.monotonic() - since >= QUIET:
-            return since
+            break
         page.wait_for_timeout(250)
+    SPENT.quiet(time.monotonic() - since)
     return since
 
 
@@ -449,14 +501,17 @@ def shown_texts(page, name: str) -> list[str]:
 
 
 def verify(page, walk: dict, step: dict, number: int, label: str, folder: Path, rep: Report, record: dict,
-           mask_seen: set, timeout: float) -> None:
+           mask_seen: set, timeout: float) -> bool:
     """A value may arrive late, for example from a flow, so look again until `within`. A miss is recorded with a picture
-    and the walk goes on, so one run shows all deviations; with `stop` it ends the walk."""
+    and the walk goes on, so one run shows all deviations; with `stop` it ends the walk. Returns whether it had to
+    wait: then the app changed after it was last seen quiet."""
     deadline = time.monotonic() + float(step.get("within", 30))
+    waited = False
     while True:
         met, found = W.expectation(step, shown_texts(page, step["expect"]))
         if met or time.monotonic() >= deadline:
             break
+        waited = True
         page.wait_for_timeout(500)
     kind = next(k for k in W.EXPECTATIONS if k in step)
     title = f"{label} step {number}" + (f" ({step['scenario']})" if step.get("scenario") else "")
@@ -470,6 +525,7 @@ def verify(page, walk: dict, step: dict, number: int, label: str, folder: Path, 
     record["expects"].append(entry)
     if not met and step.get("stop"):  # a guard before a write: no further step on the wrong row (PAPPS-20261105-WIN-03)
         raise WalkFailed(f"stopped, {what} not met")
+    return waited
 
 
 def progress(text: str) -> None:
@@ -481,34 +537,56 @@ def on_sign_in(page) -> bool:
     return (urlsplit(page.url).hostname or "").lower() in SIGN_IN
 
 
-def signed_in(page, signin: float) -> None:
-    """Most starts need no sign-in, so only an open sign-in page earns the long wait (user, 2026-11-04)."""
-    progress(f"sign-in page open in the walk window: waiting up to {signin:.0f} s for the user to sign in")
-    until = time.monotonic() + signin
+def signed_in(page, signin: float) -> float:
+    """Most starts need no sign-in, so only an open sign-in page earns the long wait (user, 2026-11-04), and only one
+    that stays earns a line: the agent reads that line as work for the user. Returns the seconds the page was open."""
+    began, told = time.monotonic(), False
     while on_sign_in(page):
-        if time.monotonic() >= until:
+        open_for = time.monotonic() - began
+        if open_for >= signin:
             raise WalkFailed("the sign-in page is still open; the user signs in in the walk window, then run again")
+        if not told and open_for >= SIGN_IN_STAYS:
+            progress(f"sign-in page open in the walk window for {open_for:.0f} s: waiting up to {signin:.0f} s for the user to sign in")
+            told = True
         page.wait_for_timeout(500)
+    if told:
+        progress(f"sign-in page closed after {time.monotonic() - began:.0f} s: the walk goes on")
+    return time.monotonic() - began
 
 
-def wait_for(page, name: str, timeout: float, refresh: str = "", signin: float = 0) -> float:
-    """Wait for content; on an empty result press refresh and look again. A failed wait stops the walk, so no empty picture.
-    signin: how long an open sign-in page may hold the wait."""
-    limit = timeout
-    for attempt in range(3 if refresh else 1):
-        deadline = time.monotonic() + limit
-        while time.monotonic() < deadline:
-            if signin and on_sign_in(page):
-                signed_in(page, signin)
-                deadline = time.monotonic() + limit
-                continue
-            if has_content(page, name):
-                return settle(page, timeout)
-            page.wait_for_timeout(500)
-        limit = timeout / 3
-        if refresh and attempt < 2 and boxes(page, refresh):
-            click(page, refresh, 0, timeout)
-    raise WalkFailed(f"{name} shows no content after {attempt + 1} attempt(s). Controls now: {', '.join(control_names(page)) or 'none'}")
+def wait_for(page, name: str, timeout: float, refresh: str = "", signin: float = 0, start: dict | None = None) -> float:
+    """Wait for content up to the timeout. Refresh is pressed once it has stood beside the empty control for
+    REFRESH_AFTER seconds, and once more a third of the timeout later. A failed wait stops the walk, so no empty picture.
+    signin: how long an open sign-in page may hold the wait. start: takes the moments of the presses (refreshAt, seconds
+    into the wait) and the seconds on a sign-in page (signIn)."""
+    began = time.monotonic()
+    deadline = began + timeout
+    first, again = min(REFRESH_AFTER, timeout / 3), timeout / 3
+    pressed, beside = [], None  # beside: since when refresh stands beside the empty control, or the last press
+    while time.monotonic() < deadline:
+        if signin and on_sign_in(page):
+            spent = signed_in(page, signin)
+            if start is not None:
+                start["signIn"] = round(start.get("signIn", 0) + spent, 1)
+            began, beside = began + spent, None
+            deadline = time.monotonic() + timeout
+            continue
+        if has_content(page, name):
+            if start is not None and pressed:
+                start["refreshAt"] = [round(moment - began, 1) for moment in pressed]
+            return settle(page, timeout)
+        if refresh and len(pressed) < 2:
+            if not boxes(page, refresh):
+                beside = None
+            elif beside is None:
+                beside = time.monotonic()
+            elif time.monotonic() - beside >= (again if pressed else first):
+                click(page, refresh, 0, timeout)
+                beside = time.monotonic()
+                pressed.append(beside)
+        page.wait_for_timeout(500)
+    tried = f" after {len(pressed)} press(es) of {refresh}" if pressed else ""
+    raise WalkFailed(f"{name} shows no content within {timeout:.0f} s{tried}. Controls now: {', '.join(control_names(page)) or 'none'}")
 
 
 def locate(page, name: str, nth: int, timeout: float) -> dict:
@@ -590,9 +668,7 @@ def take(page, walk: dict, step: dict, folder: Path, mask_seen: set, timeout: fl
     """A picture of the app area only, without text selection, frames on the visible part of each marked control.
     Strict, in the viewport of the guide's pictures, a mark less than 97 % visible stops the walk; else it is a hint."""
     marked = [(W.mark_parts(mark)[:2]) for mark in step.get("marks", [])]
-    for name, nth in marked:
-        element(page, name, nth, timeout).evaluate(SCROLL_INTO_VIEW)
-    if marked:
+    if sum([element(page, name, nth, timeout).evaluate(SCROLL_INTO_VIEW) for name, nth in marked]):
         settle(page, timeout)
     items, marks, cut = [], [], []
     for name in walk.get("mask", []):
@@ -673,11 +749,22 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
               diagnosis: Diagnosis | None, requests: dict, started: float, work: Path, video: bool, signin: float = 0) -> None:
     ready = walk["ready"]
     label = f"{size[0]}x{size[1]}"
-    done = wait_for(page, ready["control"], timeout, ready.get("refresh", ""), signin)
+    start = {"viewport": label}
+    SPENT.starts.append(start)
+    done = wait_for(page, ready["control"], timeout, ready.get("refresh", ""), signin, start)
+    start["seconds"] = round(done - started, 1)
     timed(record, label, "start", done - started, requests)
     progress(f"{label}: app ready after {done - started:.0f} s")
+    if start.get("refreshAt") and not any(s.get("refreshAt") for s in SPENT.starts[:-1]):
+        # a note, not a warning: a role label in a closed menu needs the press (roles.md), and 47 walks of one project
+        # would have warned at every run
+        rep.info(f"{label} start: {ready['control']} had content only after {ready['refresh']} was pressed, "
+                 f"{start['refreshAt'][0]:.0f} s into the start; a ready control the start screen shows by itself "
+                 "starts without that wait (walk-file.md, ready)")
     prove_role(page, walk, record, timeout)
+    SPENT.enter("app")
     previous = ""
+    quiet = True  # the app was seen quiet and nothing touched it since: an expect or a shot can look at once
     for number, step in enumerate(walk["steps"], 1):
         action = W.action_of(step)
         progress(f"{label} step {number} {action} {step.get(action, '')}".rstrip())
@@ -688,7 +775,7 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
             if video:
                 present(page, walk, step, action, timeout)
             if action == "wait":
-                wait_for(page, step["wait"], timeout)
+                done = wait_for(page, step["wait"], timeout)
             elif action == "click":
                 click(page, step["click"], step.get("nth", 0), timeout)
             elif action == "hover":
@@ -700,15 +787,19 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
             elif action == "scroll":
                 page.mouse.move(*centre(locate(page, step["scroll"], step.get("nth", 0), timeout)))
                 page.mouse.wheel(0, step.get("by", 400))
-            done = settle(page, timeout)
+            if action in ACTING or (action != "wait" and not quiet):
+                done = settle(page, timeout)
+            quiet = True
             mask_seen.update(n for n in walk.get("mask", []) if boxes(page, n))
             if action in ("click", "type", "key", "wait"):
                 timed(record, label, f"step {number} {action} {step.get(action, '')}".rstrip(), done - begun, requests, asked)
             if action == "expect":
-                verify(page, walk, step, number, label, work, rep, record, mask_seen, timeout)
+                # a value that arrived late changed the app after its last quiet moment
+                quiet = not verify(page, walk, step, number, label, work, rep, record, mask_seen, timeout)
             elif action == "shot" and video:
                 pause_on_marks(page, walk, step, timeout)
             elif action == "shot":
+                SPENT.enter("pictures")
                 if previous != "hover":  # a button under the pointer showed its fill without text (PAPPS-20261104-WIN-01)
                     page.mouse.move(0, 0)
                 shot = take(page, walk, step, folder, mask_seen, timeout, strict=size == W.viewports(walk)[0])
@@ -719,6 +810,7 @@ def run_steps(page, walk: dict, size: list[int], folder: Path, rep: Report, reco
                 record["shots"].append({"viewport": label, "id": step["shot"], "file": str(folder / shot["file"]),
                                         "marks": shot["marks"], "findings": findings,
                                         "controls": sorted({c["name"] for c in controls})})
+                SPENT.enter("app")
         except WalkFailed as ex:
             raise WalkFailed(f"step {number} ({action}): {ex}")
         previous = action
@@ -737,7 +829,8 @@ def report_timings(record: dict, work: Path, rep: Report) -> None:
 
 
 def keep_last_run(folder: Path, work: Path) -> None:
-    """The pictures of the last complete run become the baseline; an aborted run leaves the baseline as it is."""
+    """The pictures of the last complete run become the baseline; an aborted run leaves the baseline as it is. For a
+    viewport the last run skipped, the baseline keeps the pictures and timings it had."""
     report = folder / "report.json"
     try:
         last = json.loads(report.read_text(encoding="utf-8"))
@@ -745,7 +838,22 @@ def keep_last_run(folder: Path, work: Path) -> None:
         return
     if not last.get("complete"):
         return
-    previous = work / "previous"
+    previous, carried = work / "previous", work / "carried"
+    kept, timings = [], []
+    try:
+        before = json.loads((previous / "report.json").read_text(encoding="utf-8")).get("timings", [])
+    except (OSError, ValueError):
+        before = []
+    shutil.rmtree(carried, ignore_errors=True)
+    for label in last.get("skipped", []):
+        try:
+            if (previous / label).is_dir():
+                carried.mkdir(parents=True, exist_ok=True)
+                (previous / label).rename(carried / label)
+                kept.append(label)
+                timings += [t for t in before if t.get("viewport") == label]
+        except OSError:
+            continue  # held by a sync client: this viewport starts a new baseline
     shutil.rmtree(previous, ignore_errors=True)
     if previous.exists():  # a sync client may hold it; keep it as evidence instead of failing (GEN-20261105-WIN-02)
         aside = work / f"previous-{time.strftime('%Y%m%d-%H%M%S')}"
@@ -760,7 +868,11 @@ def keep_last_run(folder: Path, work: Path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         if Path(shot["file"]).is_file():
             shutil.copyfile(shot["file"], target)
-    shutil.copyfile(report, previous / "report.json")
+    for label in kept:
+        (carried / label).rename(previous / label)
+    shutil.rmtree(carried, ignore_errors=True)
+    last["timings"] = last.get("timings", []) + timings
+    (previous / "report.json").write_text(json.dumps(last, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def compare(context, work: Path, record: dict, rep: Report) -> None:
@@ -816,7 +928,25 @@ def sheets(context, work: Path, record: dict, rep: Report) -> None:
     page.close()
 
 
+def skip_reason(number: int, walk: dict, first_only: bool, errors: int) -> str:
+    """Why a viewport does not run; empty when it runs. A further viewport is for the layout: writes and expected values
+    belong to the first, and a run with errors is run again anyway, so repeating them in a second size only doubled the
+    time (2026-12-01)."""
+    if not number:
+        return ""
+    if W.writes(walk):
+        return "this walk writes data, it runs once"
+    if first_only:
+        return "--first-viewport"
+    if errors:
+        size = W.viewports(walk)[0]
+        return f"{errors} error(s) in {size[0]}x{size[1]}; fix them, then run again"
+    return ""
+
+
 def main(options: dict) -> int:
+    # launch counts from the start of ppp walk: the start of this process and the import of Playwright belong to it
+    SPENT.seconds["launch"] += max(0.0, time.time() - float(options.get("began") or time.time()) - (time.monotonic() - SPENT.since))
     path = Path(options["walk"])
     walk = W.load(path)
     folder = Path(options["out"])
@@ -826,7 +956,7 @@ def main(options: dict) -> int:
     work.mkdir(parents=True, exist_ok=True)
     keep_last_run(folder, work)
     rep = Report(f"ppp walk: {W.name_of(path)}")
-    record = {"walk": W.name_of(path), "shots": [], "expects": [], "timings": [], "console": [], "http": [],
+    record = {"walk": W.name_of(path), "shots": [], "expects": [], "timings": [], "console": [], "http": [], "skipped": [],
               "screens": options.get("screens", {})}  # what the pictures show; ppp check names the walk when one changes
     mask_seen: set = set()
     aborted = False
@@ -869,13 +999,16 @@ def main(options: dict) -> int:
             page.on("requestfailed", diagnosis.failed)
         try:
             for number, size in enumerate(W.viewports(walk)):
-                if number and W.writes(walk):
-                    rep.info(f"{size[0]}x{size[1]} skipped: this walk writes data, it runs once")
-                    continue
                 if number and video:
                     break  # one recording, in the first viewport
+                why = skip_reason(number, walk, bool(options.get("first")), rep.errors)
+                if why:
+                    rep.info(f"{size[0]}x{size[1]} skipped: {why}")
+                    record["skipped"].append(f"{size[0]}x{size[1]}")
+                    continue
                 target = folder if not number else folder / f"{size[0]}x{size[1]}"
                 target.mkdir(parents=True, exist_ok=True)
+                SPENT.enter("start")
                 page.set_viewport_size({"width": size[0], "height": size[1]})
                 started = time.monotonic()
                 requests["count"] = 0
@@ -883,6 +1016,7 @@ def main(options: dict) -> int:
                 run_steps(page, walk, size, target, rep, record, mask_seen, timeout, diagnosis, requests, started, work, video,
                           float(options.get("signin", 0)))
             if not video:
+                SPENT.enter("pictures")
                 compare(context, work, record, rep)
                 sheets(context, work, record, rep)
         except (WalkFailed, PlaywrightError) as ex:
@@ -896,6 +1030,7 @@ def main(options: dict) -> int:
             rep.error(str(ex).splitlines()[0])
             aborted = True
         finally:
+            SPENT.enter("close")
             if diagnosis:
                 diagnosis.drain()
             context.close()
@@ -910,6 +1045,8 @@ def main(options: dict) -> int:
     for line in W.summarize_findings(record["shots"]):
         rep.warn(line)
     report_timings(record, work, rep)
+    record["time"] = SPENT.record()
+    rep.info(Spent.line(record["time"]))
     if not aborted:
         for name in sorted(set(walk.get("mask", [])) - mask_seen):
             rep.error(f"mask {name} was never found; the pictures may show what it should cover")

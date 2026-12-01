@@ -9,14 +9,14 @@ A **walk** is a JSON file the tool plays in the user's installed Edge, signed in
 
 Read a reference when its step comes up:
 - [references/walk-file.md](references/walk-file.md): every field and action of a walk, and the controls that need their own handling. Before writing or changing a walk.
-- [references/review.md](references/review.md): the measured findings, the comparison with the last run and the load times. Before reviewing a run.
+- [references/review.md](references/review.md): the measured findings, the comparison with the last run, the load times and where a run's time went. Before reviewing a run.
 - [references/roles.md](references/roles.md): walks in the session of a role. Before a walk for a guide or a test of permissions.
 - [references/evidence.md](references/evidence.md): what `ppp walk` handles by itself and why, and what is observed in the tenant **[B]** or still open **[O]**. On a surprise, before writing a lesson; the first walks with clicks settle the [O] points.
 
 ## 1. Prepare
 - Packages once per computer: skill ppp-setup (`ppp setup --install` after a card) installs Playwright for walks and python-docx for guides. No browser download; it walks the installed Edge.
 - The app is published, the screens are pasted. Ask for the play URL once and keep it in the walk file.
-- `ppp walk` opens a visible Edge window at once, signed in by single sign-on in its own profile `~/.ppp/edge-profile` [B], and waits for `ready` like any step (`--timeout`, 90 s); the app usually loads within a minute (user, 2026-11-04). Run it in the background and read its lines: window open, app ready, each step. On a sign-in page it says so and waits up to ten minutes (`--signin`): a tenant-step card has the user sign in in that window, and the walk goes on by itself.
+- `ppp walk` opens a visible Edge window, signed in by single sign-on in its own profile `~/.ppp/edge-profile` [B]. Run it in the background with its default `--timeout` (90 s): it is the upper bound of a wait, and every wait ends as soon as the app is quiet. Read its lines: window open, app ready, each step. A line `sign-in page open` means the page has stayed: a tenant-step card has the user sign in in that window, and the walk goes on by itself.
 - After a publication the player can show a bar to update or to confirm connections [B] (PAPPS-20261103-WIN-04): the walk stops at the start with `failed.png`, a tenant-step card has the user confirm the bar in the walk's window, then run again. Make the first step an `expect` with `"stop": true` on a control or text only the new build shows, so a run on the old build stops instead of measuring it.
 
 ## 2. Write the walk
@@ -27,7 +27,7 @@ Location: `tests/walks/<name>.json` for a review, `docs/handbook/walks/<name>.js
   "title": "Create a request", "intro": "For shift leads.",
   "url": "<play URL>",
   "ready": {"control": "galList", "refresh": "btnRefresh"},
-  "viewports": [[1366, 800], [1024, 600]],
+  "viewports": [[1366, 800]],
   "mask": ["lblUserName", "imgUserPhoto"],
   "out": "docs/handbook/images/create-request",
   "steps": [
@@ -41,7 +41,7 @@ Location: `tests/walks/<name>.json` for a review, `docs/handbook/walks/<name>.js
 }
 ```
 - One action per step. Dropdowns, date pickers, scrolling and frames need their own handling: walk-file.md.
-- A review includes 1024 x 600, the minimum size in ppp-power-apps; a guide's walk has one viewport, the screen size of its readers.
+- `viewports` by purpose: a layout review adds `[1024, 600]`, the minimum size in ppp-power-apps; a scenario (section 5) and a guide have one, for a guide the screen size of its readers.
 - `mask` covers controls with personal data. Pictures of a guide go into git, so cover every name and photo that the guide does not need.
 
 `ppp walk <file> --check` checks the file offline. Done when it ends with RESULT: OK.
@@ -68,7 +68,7 @@ Right after the run look at its overviews with the image tool (`view` in VS Code
 Fix in the screen YAML in the current package, or in a new one; the user pastes it by card, and the walks of the changed screens run again, not the whole review. Findings left after that go on a decision card before another round, each with its picture and the screens a fix would mean pasting again: fix them in another round, or accept them as intended (user, 2026-11-03). What you cannot decide alone goes on a decision card with the picture path. Done when every overview was looked at and every finding is fixed, or intended and in `ignore`. A review that leaves findings unfixed ends with a decision card: fix them in a package (recommended), diagnose first, or accept them as intended.
 
 ## 5. Scenarios
-A critical scenario becomes a walk in `tests/walks/`: the user's steps, then `expect` steps with the expected values from the proposal (walk-file.md). A miss goes into the report as an error with a picture `deviation-<step>.png`, the walk continues, and the run ends with RESULT: ERROR; with `"stop": true` the walk ends at the miss. A scenario that writes follows section 3.
+A critical scenario becomes a walk in `tests/walks/` with one viewport: the user's steps, then `expect` steps with the expected values from the proposal (walk-file.md). To check values with a walk of a layout review, run it with `--first-viewport`. A miss goes into the report as an error with a picture `deviation-<step>.png`, the walk continues, and the run ends with RESULT: ERROR; with `"stop": true` the walk ends at the miss. A scenario that writes follows section 3.
 
 A deviation goes to diagnosis (ppp-diagnose) or into a fix, as after a test card; its picture and a `failed.png` lie in `exchange/walks/<name>/`, outside git. A scenario counts as tested by the walk only as far as the app shows it. Whatever it does not show stays on a test card for the user: a mail received, a Teams message, a value only in a list, another role, whether the process fits.
 

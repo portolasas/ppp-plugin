@@ -17,6 +17,8 @@ Right after an export another process may hold the ZIP for some seconds (a sync 
 ## Failed import
 `FAILED:` uses the ZIP and its version up. `ppp tenant --log` gives the record's error texts. Find the cause (skills ppp-diagnose, ppp-power-automate `references/errors.md`), fix it, `ppp verify`, `ppp pack --version <next>`, `ppp import`. The work in the project stays; `ppp export` does not replace it (`ppp export --compare` shows the tenant's state).
 
+An import that passes with the warning "Flow client error returned with status code" and leaves a flow off: its definition does not save. A tenant-step card has the user open that flow in the designer and save it; the save names the cause, such as an expression over 8,192 characters [B] (PA-20261118-WIN-03).
+
 Done when the next import answers `IMPORTED:`.
 
 ## When pac does not get through

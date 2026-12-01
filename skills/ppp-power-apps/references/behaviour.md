@@ -14,6 +14,7 @@
 
 ## Errors
 - Keep `IfError` branches type-compatible: a success branch with `ClearCollect` (table) and an error branch with `Set` (Boolean) give "invalid argument type". End the action or error branch with `Blank()` and keep the error visible through status variables [B] (PAPPS-20260928-MAC-02).
+- `IfError` around the untyped value of `ParseJSON` gives type errors in Studio ("the '.' operator cannot be used on error values", incompatible type Error). Convert the field first and catch that: `IfError(Text(ParseJSON(<json>).<field>); "")`; read tables and records from the parsed value only when that text is there [B] (PAPPS-20261125-WIN-01).
 - `IfError(Flow.Run(…); Blank())` swallows the cause; show `FirstError.Message` or write it to a status variable [B] (PAPPS-20261005-MAC-01).
 - Empty text: check with `IsBlank(x)` (if needed `IsBlank(x) || x = ""`), never with `Coalesce(x; "") = ""`: `Coalesce` returns Blank for `""`, and `Blank() = ""` is false [B] (PAPPS-20260930-MAC-02).
 - `Sum` of an empty table returns Blank, and `Average`, `Min` and `Max` are expected to do the same, so `Sum(…) & " min"` shows " min" without a number [B] (PAPPS-20261105-MAC-01): join the result to text as `Coalesce(Sum(…), 0)`. A record field that a calculation leaves empty for a zero (`ThisItem.Minutes & " min"`) needs the same.
