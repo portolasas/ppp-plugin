@@ -1,4 +1,4 @@
-// {{title}} – Office Script, read a table as JSON (ppp osts new --pattern table-read; skill ppp-office-scripts)
+// {{title}} – Office Script, read a table as JSON (ppp osts new --pattern table-read; skill office-scripts)
 // Instead of "List rows present in a table" (256 rows per page, few filters): one call returns every row, filtered
 // and shaped here. Values come from getValues() in one read: numbers stay numbers, dates are serial numbers.
 

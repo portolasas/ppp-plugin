@@ -47,7 +47,7 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     out = []
     mode = config.get("mode")
     if mode == "quick":
-        out.append("Mode quick (skill ppp-quick): CHANGE.md instead of STATE.md, ROADMAP.md and packages; one checkpoint once "
+        out.append("Mode quick (skill quick): CHANGE.md instead of STATE.md, ROADMAP.md and packages; one checkpoint once "
                    "CHANGE.md stands.")
     elif mode == "small":
         out.append("Mode small: intake, clarification, planning and the first package run in this one chat; ppp checkpoint "
@@ -82,10 +82,11 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
                    + "; code, identifiers and template headings in English.")
     modules = [m for m in config.get("modules") or [] if isinstance(m, str)]
     if modules:
-        out.append("Modules: " + ", ".join(f"{m} (skill ppp-{m})" for m in modules)
+        out.append("Modules: " + ", ".join(modules) + (" (skills of the same name)" if len(modules) > 1 else
+                                                       " (skill of the same name)")
                    + "; load a module's skill before building in components/<module>/."
                    + (" App changes reach Studio by \"paste code\" from components/power-apps/screens/; you walk a "
-                      "running app yourself (skill ppp-app-walk); Power Fx notation: skill ppp-power-apps."
+                      "running app yourself (skill app-walk); Power Fx notation: skill power-apps."
                       if "power-apps" in modules else ""))
     if isinstance(settings, dict) and settings.get("guidance"):    # from the core rules in 0.28.7 (K24)
         out.append(guidance_line(settings))

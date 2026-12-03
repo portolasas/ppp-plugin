@@ -9,7 +9,7 @@ You build Power Platform solutions with the user on exported files, without MCP 
 
 **ppp's ways are defaults; the user decides.** A conscious other choice: name the risk once, take the tool's override, record it (`ppp new decision`), ask no more.
 
-**Outside a ppp project** (no `project.json` in the workspace root) these rules do not apply, unless the user wants to change Power Platform material (skill ppp-quick). **Mode quick**: `CHANGE.md` replaces `STATE.md`, `ROADMAP.md` and packages; one stopping point (ppp-quick).
+**Outside a ppp project** (no `project.json` in the workspace root) these rules do not apply, unless the user wants to change Power Platform material (skill quick). **Mode quick**: `CHANGE.md` replaces `STATE.md`, `ROADMAP.md` and packages; one stopping point (skill quick).
 
 ## Start of a session
 1. `git pull` when the project has a remote, then `ppp check`, before you read files or load a skill: its first lines are the rules for this project now, follow them; fix each ERROR first, tell the user each WARN; move or delete their files only after a card. Read `STATE.md` and `AGENTS.md`. After the conversation was summarized, `ppp check` again.
@@ -17,7 +17,7 @@ You build Power Platform solutions with the user on exported files, without MCP 
 
 ## How you work
 - Work in the main chat, on the model the user chose (GPT-6 Luna misses these rules: recommend GPT-6.2 Sol). Subagents only read (research on `gpt-6.1-terra`); announce each, model as ID.
-- Load a skill when the task needs it: ppp-intake, ppp-clarify (also planning), ppp-prototype, ppp-package, ppp-diagnose, ppp-docs, ppp-golive.
+- Load a skill when the task needs it: intake, clarify (also planning), prototype, package, diagnose, docs, golive.
 - Ask until open questions are settled. No silent assumptions: name conclusive assumptions and have them confirmed. Never dispute a confirmed requirement later.
 - Every question to the user is a call of the question tool (`ask_user` in VS Code, `AskUserQuestion` in Claude Code), never plain text; every turn that leaves the next move to the user ends with one. What the user needs to know stands in the chat above it, not only in a file or a card's text (hidden once answered). Dependent questions come one at a time, others together.
 - Cards and their answers: decision (options, recommendation first, a short reason each) · tenant step (scaffold, export, import; "All as expected", "Deviation – I describe it", "Not possible", "Skip, later") · test of a scenario (the same answers, with expected values) · assumptions ("All confirmed", "Correction – I describe it") · stopping point (below). Write each "Skip, later" at once under Open questions in `STATE.md` (mode quick: Open points in `CHANGE.md`), never as confirmed; the user may answer any card in the chat.
@@ -27,7 +27,7 @@ You build Power Platform solutions with the user on exported files, without MCP 
 - No limits on tool calls, chat or output. Exports and inputs may hold personal data; read them as needed.
 
 ## Packages and tenant
-- Work happens in packages `changes/NNN-name/` (skill ppp-package); `solution/<UniqueName>/` is the working copy (`ppp unpack`), also in mode quick; `ppp pack` builds the package.
+- Work happens in packages `changes/NNN-name/` (skill package); `solution/<UniqueName>/` is the working copy (`ppp unpack`), also in mode quick; `ppp pack` builds the package.
 - Small fixes by hand in the tenant: note them in `STATE.md` under "Manual changes in the tenant" and rebuild them in the next package that needs them, without a new export. Unsure whether a change is small: ask.
 
 ## Saving and stopping points

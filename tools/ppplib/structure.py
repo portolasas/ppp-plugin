@@ -23,7 +23,7 @@ TEMPLATES = Path(__file__).resolve().parent.parent.parent / "templates"
 MODULES = ("power-automate", "power-apps", "sharepoint", "power-bi", "copilot-studio", "office-scripts")
 MODES = ("small", "medium", "large", "quick")
 PROJECT_MODES = ("small", "medium", "large")  # quick: one change to existing material, without the project core (SCHNELLMODUS)
-TRAINING_FORMATS = ("word", "powerpoint", "both")  # optional; ppp-docs asks before the documents for users are built
+TRAINING_FORMATS = ("word", "powerpoint", "both")  # optional; the skill docs asks before the documents for users are built
 ROLES = ("main", "transfer", "read-only")
 # A connected project (VERBUNDEN VB-1, VB-2, VB-11): project.json names its environment by an alias, and
 # environments/<alias>.json says where it is, what it is for and whether the solution is in productive use there
@@ -512,7 +512,7 @@ def from_quick(root: Path, name: str, prefix: str, modules: list[str], mode: str
     manual = "\n".join(line for line in manual.splitlines() if line.startswith("- ")) or "- none"
     points = "\n".join(line for line in points.splitlines() if line.startswith("- ")) or "- none"
     state = fill((TEMPLATES / "project" / "STATE.md").read_text(encoding="utf-8"), {"mode": mode})
-    state = state.replace("<one or two sentences>", "Step 3 of the intake (inventories, drafts in specs/), then ppp-clarify.")
+    state = state.replace("<one or two sentences>", "Step 3 of the intake (inventories, drafts in specs/), then the skill clarify.")
     state = state.replace("## Open questions and assumptions to confirm\n- none", "## Open questions and assumptions to confirm\n" + points)
     state = state.replace("needs the state.\n- none", "needs the state.\n" + manual)
     state = state.replace('<solution, version, date, or "none yet">',
@@ -536,7 +536,7 @@ def from_quick(root: Path, name: str, prefix: str, modules: list[str], mode: str
     if kind == "github":
         out.append("Storage github: set the remote with ppp storage github --remote <url> (it checks the history for credentials), "
                    "then push after a card.")
-    out.append("Next: step 3 of ppp-intake (inventories, drafts in specs/), then ppp-clarify. Commit now.")
+    out.append("Next: step 3 of the skill intake (inventories, drafts in specs/), then the skill clarify. Commit now.")
     return out
 
 

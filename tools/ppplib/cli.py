@@ -340,7 +340,7 @@ def cmd_osts(a) -> int:
         out.write_bytes(osts.osts_text(script.read_text(encoding="utf-8-sig"), response["signature"], a.description).encode("utf-8"))
         print("\n".join(f"[{lvl}]".ljust(8) + msg for lvl, msg in rep.lines))
         print(f"Packed {script.name} as {out} (format {osts.OSTS_VERSION}, parameters from main). Whether an uploaded .osts "
-              "runs is open [O] until observed (skill ppp-office-scripts, references/library.md); the proven way is to paste "
+              "runs is open [O] until observed (skill office-scripts, references/library.md); the proven way is to paste "
               "the code in Excel.")
         return 0
 
@@ -450,7 +450,7 @@ def _child(script: Path, args: list[str], root: Path, importable: Path) -> int:
         package = PACKAGES.get(name, name)
         if name in OWN_MODULES:  # a package of ppp itself: the setup installs it with the others it misses
             print(f"ppp: the module {name} is missing. Install it after the user agreed with ppp setup --install "
-                  "(skill ppp-setup), which installs all packages ppp misses on this computer.", file=sys.stderr)
+                  "(skill setup), which installs all packages ppp misses on this computer.", file=sys.stderr)
         else:
             print(f"ppp: the script needs the module {name}. If it is a package from PyPI ({package}), install it after "
                   f"the user agreed: \"{sys.executable}\" -m pip install --user {package}. "
@@ -1266,7 +1266,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                        "(default: components/power-bi)")
     c.add_argument("--max", type=int, default=400, help="lines shown (default 400)")
 
-    c = command("osts", cmd_osts, "Office Scripts in components/office-scripts/ (skill ppp-office-scripts): check them "
+    c = command("osts", cmd_osts, "Office Scripts in components/office-scripts/ (skill office-scripts): check them "
                                   "(types against the ExcelScript API, rules of Office Scripts and of a flow, signature for "
                                   "Power Automate), run one locally as Run script does, create one from a pattern, build or "
                                   "read an .osts. Uses the Node and the TypeScript of VS Code.", False)

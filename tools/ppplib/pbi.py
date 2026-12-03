@@ -40,7 +40,7 @@ DATA_FILES = ("cache.abf", "localSettings.json")
 # "View errors" after a refresh adds a query 'Errors in <table>' in a query group of its own, and the next save
 # writes both into the model: three clicks left three copies (PBI-20261110-MAC-01). German and English Desktop.
 ERROR_GROUP = re.compile(r"^queryGroup(:?)\s+'?((?:Abfragefehler|Query Errors)\b[^']*)", re.I)
-TIME_HINT = "returns UTC-based values in the service; convert explicitly (skill ppp-power-bi, references/time.md)"
+TIME_HINT = "returns UTC-based values in the service; convert explicitly (skill power-bi, references/time.md)"
 
 
 @dataclass
@@ -478,7 +478,7 @@ def _pbir(rep: ReportDef, definition: Path, base: Path) -> None:
             if group not in names:
                 rep.findings.append(("ERROR", f"R12 {vwhere}: belongs to group {group}, which is not on the page; Desktop "
                                               "removes the visual when it saves. Remove parentGroupName or copy the group "
-                                              "with it (skill ppp-power-bi, references/pbip.md)"))
+                                              "with it (skill power-bi, references/pbip.md)"))
         ghosts = sorted({x.get(k) for x in (data.get("visualInteractions") or []) if isinstance(x, dict)
                          for k in ("source", "target") if x.get(k) and x.get(k) not in names})
         if ghosts:
@@ -513,7 +513,7 @@ def _background(rep: ReportDef, vdata: dict, kind: str, page_color: str, theme, 
         rep.findings.append(("WARN", f"R14 {vwhere}: a {surface.kind(color)} box ({color}) on a {surface.kind(page_color)} "
                                      f"page ({page_color}); give the visual the background of the page or switch its "
                                      "background off, and its text the text colour of that background (skill "
-                                     "ppp-power-bi, references/design.md)"))
+                                     "power-bi, references/design.md)"))
     low = [(where, c, own or color) for where, c, own in surface.text_colors(vdata, theme)
            if surface.contrast(c, own or color) < 3]
     if low:
@@ -521,7 +521,7 @@ def _background(rep: ReportDef, vdata: dict, kind: str, page_color: str, theme, 
                                      + ", ".join(f"{w} {c} on {b} ({surface.contrast(c, b):.1f}:1)" for w, c, b in low[:3])
                                      + (" …" if len(low) > 3 else "")
                                      + "; text on a light background is Dark Green #08312A, on a dark one White #FFFFFF "
-                                       "(skill ppp-power-bi, references/design.md)"))
+                                       "(skill power-bi, references/design.md)"))
 
 
 def _name_check(folder: Path, rep: ReportDef) -> None:
@@ -700,14 +700,14 @@ def check(models: dict, reports: list, rep: Report, base: Path) -> str:
             count = len(m.error_queries)
             rep.warn(f"M5 {where}: {count} error quer{'y' if count == 1 else 'ies'} saved by \"View errors\" in Desktop (query group "
                      f"'{group}'); remove the expressions, their query groups and their names in PBI_QueryOrder "
-                     "(skill ppp-power-bi, references/pbip.md)")
+                     "(skill power-bi, references/pbip.md)")
     for r in reports:
         for level, msg in r.findings:
             rep.add(level, msg)
         if r.theme == "" and r.pages:
             rep.warn(f"R10 {r.path.name}: no custom theme; a report carries the brand theme (skill bi-designer of the "
                      "plugin bi-design: powerbi-theme.json; in Desktop View › Themes › Browse for themes), "
-                     "skill ppp-power-bi, references/design.md")
+                     "skill power-bi, references/design.md")
         kinds: dict = {}
         for page, color in r.backgrounds:
             kinds.setdefault(surface.kind(color), []).append(f"{page} {color}")
@@ -715,14 +715,14 @@ def check(models: dict, reports: list, rep: Report, base: Path) -> str:
             rep.warn(f"R13 {r.path.name}: pages on a dark background ({', '.join(kinds['dark'][:4])}"
                      f"{' …' if len(kinds['dark']) > 4 else ''}) and on a light one ({', '.join(kinds['light'][:4])}"
                      f"{' …' if len(kinds['light']) > 4 else ''}); a report keeps one background on every page, white "
-                     "or Dark Green, and every visual follows it (skill ppp-power-bi, references/design.md)")
+                     "or Dark Green, and every visual follows it (skill power-bi, references/design.md)")
         deneb = [(p.display or p.name, v.name) for p in r.pages for v in p.visuals if v.type.startswith(DENEB)]
         if deneb:
             pages = _unique([page for page, _ in deneb])
             rep.info(f"R11 {r.path.name}: {len(deneb)} Deneb visual{'s' if len(deneb) > 1 else ''} on "
                      f"{', '.join(pages[:4])}{' …' if len(pages) > 4 else ''}; a custom visual stands only where no "
                      "standard visual meets the requirement, with its reason in the README; build and check it with "
-                     "the skill bi-deneb if it is in your skill list (skill ppp-power-bi, references/design.md)")
+                     "the skill bi-deneb if it is in your skill list (skill power-bi, references/design.md)")
         model = models.get(r.model_path) if r.model_path else None
         if model is None:
             rep.info(f"R7 {r.path.name}: {r.connection or 'model not found'}; field references not checked")

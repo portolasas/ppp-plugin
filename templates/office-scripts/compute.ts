@@ -1,5 +1,5 @@
 // {{title}} – Office Script, a calculation the flow cannot do well (ppp osts new --pattern compute;
-// skill ppp-office-scripts): regular expressions, sorting and grouping objects, working days. It does not touch the
+// skill office-scripts): regular expressions, sorting and grouping objects, working days. It does not touch the
 // workbook; the flow passes a fixed, empty host workbook. Dates in and out as ISO texts (yyyy-mm-dd), in UTC.
 
 interface Item {

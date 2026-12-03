@@ -672,10 +672,10 @@ def report_failed(root: Path, env: dict, entry: dict, reason: str, log: dict | N
     if log and log.get("failure"):
         print(f"Import record: {log['success']} success, {log['warning']} warnings, {log['failure']} failures")
     if entry.get("restore"):
-        print(f"The backup {entry['restore']} stays in exchange/tenant/. Find the cause (skill ppp-diagnose) before another restore.")
+        print(f"The backup {entry['restore']} stays in exchange/tenant/. Find the cause (skill diagnose) before another restore.")
         return 1
     if entry.get("kind") == "create":   # an empty first solution: nothing is online, no version is used up (ERWEITERUNGEN A)
-        print("Nothing is online; find the cause (skill ppp-diagnose), then ppp import --create again.")
+        print("Nothing is online; find the cause (skill diagnose), then ppp import --create again.")
         return 1
     if entry.get("kind") == "move":     # used up for this target only; the project's environment is not touched (C.4)
         source = entry.get("source", "?")
@@ -684,7 +684,7 @@ def report_failed(root: Path, env: dict, entry: dict, reason: str, log: dict | N
         print(f"This ZIP and version {entry['version']} are used up for {env['alias']}: {step}.")
         return 1
     print(f"This ZIP is used up: never import it again. The work in the project stays as it is, and ppp export will not replace "
-          f"it (ppp export --compare shows the tenant's state). Find the cause (skill ppp-diagnose), fix it, then pack a new "
+          f"it (ppp export --compare shows the tenant's state). Find the cause (skill diagnose), fix it, then pack a new "
           f"version: ppp pack --version {importlog.next_version(entry['version'])}.")
     return 1
 

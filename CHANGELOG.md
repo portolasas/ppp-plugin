@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.31.0 (2026-12-03)
+- Skills ohne das Präfix ppp-: der Schrägstrich-Befehl lautet /ppp:intake statt /ppp:ppp-intake, denn VS Code und Claude Code setzen den Plugin-Namen selbst davor (PL-9 geändert 03.12.). Zuordnung: ppp-intake → intake, ppp-clarify → clarify, ppp-prototype → prototype, ppp-package → package, ppp-diagnose → diagnose, ppp-docs → docs, ppp-golive → golive, ppp-setup → setup, ppp-audit → audit, ppp-quick → quick, ppp-app-walk → app-walk; die Modul-Skills heißen wie ihr Modul: power-automate, power-apps, sharepoint, power-bi, copilot-studio, office-scripts
+- Nach dem Update und Developer: Reload Window gibt es die alten Namen nicht mehr. Dateien in bestehenden Projekten (CHANGE.md, STATE.md) dürfen sie weiter nennen; der Agent sollte den neuen Namen in seiner Liste finden (an einer Sitzung noch unbelegt)
+- ppp check und der Sitzungsstart nennen die aktiven Module mit ihren gleichnamigen Skills (Modules: power-apps, sharepoint (skills of the same name)); die Beschreibungen von docs, audit, package, quick, diagnose, clarify, prototype und golive nennen ppp, damit das Modell sie nicht für fremde Arbeit lädt
+
 ## 0.30.1 (2026-12-01)
 - ppp guide --word hängt nicht mehr fest: Word läuft ohne Dialoge und Makros, meldet seine Prozess-ID und jeden Schritt; nach drei Minuten ohne Zeichen beendet ppp genau diese Word-Instanz und keine andere. Bisher blieb ein verstecktes Word mit der offenen Datei zurück
 - ppp guide --word zeichnet unter Windows jede Seite aus dem Word-Layout nach exchange/pages/<datei>/ (page-NNN.png, overview-N.png mit mehreren Seiten); der Agent sieht die Seiten ohne eigenes Word-Skript und ohne PDF-Export, der am Firmenrechner bis zu 53 Minuten hing (GEN-20261201-WIN-02). Kopf- und Fußzeilenfelder werden nach dem letzten Umbruch aktualisiert; macOS nennt nur, dass es dort keine Seitenbilder gibt

@@ -20,4 +20,4 @@ Reports are kept as PBIP in this folder: `<Name>.pbip`, `<Name>.SemanticModel/` 
 |---|---|---|---|---|
 
 ## Tests
-<Refresh, row counts, time, values, access, as in the skill ppp-power-bi.>
+<Refresh, row counts, time, values, access, as in the skill power-bi.>

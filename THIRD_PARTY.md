@@ -4,12 +4,12 @@ ppp adopts single skills of other packages as templates and adapts them (PLUGIN 
 
 | Source | Path at the commit | Used in | Changes |
 |---|---|---|---|
-| [mattpocock/skills](https://github.com/mattpocock/skills) @ `49dd158d1076134a641b33efb035946536778336` | `skills/productivity/grilling/SKILL.md` | `skills/ppp-clarify` | rounds over the frontier of a design tree, recommended answer first, facts found by the agent; questions as cards instead of numbered text, no subagents, depth by mode, results in `specs/` |
-| same | `skills/productivity/to-questionnaire/SKILL.md` | `skills/ppp-clarify` (questionnaire) | condensed; file in `docs/project/`, answers back into `inputs/` |
-| same | `skills/engineering/domain-modeling/SKILL.md`, `ADR-FORMAT.md` | `skills/ppp-clarify` (decisions) | only the three criteria for recording a decision; format is the short MADR of ppp (`templates/files/decision.md`) |
-| same | `skills/engineering/diagnosing-bugs/SKILL.md` | `skills/ppp-diagnose` | feedback loop from exports, `wdl_sim` and reference calculations instead of tests against a running system; tenant evidence by cards |
-| same | `skills/engineering/prototype/SKILL.md`, `UI.md` | `skills/ppp-prototype` | one HTML file with JSON data for a planned app, structural variants in a bottom bar; no routes, no branches |
-| [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) @ `9111a7654d7800391459431fff4eaf66e33a3d2e` | workflow and file format (`openspec/changes/*/proposal.md`, `tasks.md`, `specs/*/spec.md`; `docs/workflows.md`) | `skills/ppp-package`, `templates/files/` (proposal, tasks, design, spec, spec delta) | files instead of the Node CLI; specs as one file per capability; package folders numbered `NNN-name`; critical scenarios added to the proposal |
+| [mattpocock/skills](https://github.com/mattpocock/skills) @ `49dd158d1076134a641b33efb035946536778336` | `skills/productivity/grilling/SKILL.md` | `skills/clarify` | rounds over the frontier of a design tree, recommended answer first, facts found by the agent; questions as cards instead of numbered text, no subagents, depth by mode, results in `specs/` |
+| same | `skills/productivity/to-questionnaire/SKILL.md` | `skills/clarify` (questionnaire) | condensed; file in `docs/project/`, answers back into `inputs/` |
+| same | `skills/engineering/domain-modeling/SKILL.md`, `ADR-FORMAT.md` | `skills/clarify` (decisions) | only the three criteria for recording a decision; format is the short MADR of ppp (`templates/files/decision.md`) |
+| same | `skills/engineering/diagnosing-bugs/SKILL.md` | `skills/diagnose` | feedback loop from exports, `wdl_sim` and reference calculations instead of tests against a running system; tenant evidence by cards |
+| same | `skills/engineering/prototype/SKILL.md`, `UI.md` | `skills/prototype` | one HTML file with JSON data for a planned app, structural variants in a bottom bar; no routes, no branches |
+| [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) @ `9111a7654d7800391459431fff4eaf66e33a3d2e` | workflow and file format (`openspec/changes/*/proposal.md`, `tasks.md`, `specs/*/spec.md`; `docs/workflows.md`) | `skills/package`, `templates/files/` (proposal, tasks, design, spec, spec delta) | files instead of the Node CLI; specs as one file per capability; package folders numbered `NNN-name`; critical scenarios added to the proposal |
 | [obra/superpowers](https://github.com/obra/superpowers) @ `bb92a77741419a4ab5f06e711a283343f1ada0c3` | `skills/verification-before-completion/SKILL.md` | `com.github.copilot/agents/ppp.agent.md` (rule "evidence before claims") | shortened to one rule |
 
 ## Icon

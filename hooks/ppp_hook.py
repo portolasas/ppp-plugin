@@ -150,7 +150,7 @@ def session_start(data: dict, root: Path, tool: str) -> dict:
     except Exception:   # the start of a session never fails by them
         rules = []
     head += ["## This session",
-             (f"- Quick folder (mode quick, skill ppp-quick): {config.get('name', root.name)} in {root}" if quick
+             (f"- Quick folder (mode quick, skill quick): {config.get('name', root.name)} in {root}" if quick
               else f"- Project: {config.get('name', root.name)} in {root}")]
     head += [f"- {line}" for line in rules]
     head.append(f"- Tool call: {agent.tool_command('powershell' if tool == 'copilot' else 'posix')} <command>")
@@ -168,7 +168,7 @@ def session_start(data: dict, root: Path, tool: str) -> dict:
         head.append(f"- Settings: language {settings.get('language')}, guidance {settings.get('guidance')}"
                     + (f", publisher {publisher['uniqueName']} (prefix {publisher['prefix']})" if publisher else ""))
         if not publisher:
-            head.append("- Publisher: not set. Before a solution is created, ask for it on one card (ppp-intake) and save it "
+            head.append("- Publisher: not set. Before a solution is created, ask for it on one card (skill intake) and save it "
                         "with ppp settings.")
     else:
         head.append(f"- {agent.SETTINGS} is missing: before anything else ask language, guidance and publisher on one card "

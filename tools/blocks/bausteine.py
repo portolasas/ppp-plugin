@@ -102,7 +102,7 @@ def galerie(name, items, template_size, children, horizontal=False, **p):
     return ctl(name, "Gallery", base, children, variant="Horizontal" if horizontal else "Vertical")
 
 
-FARBEN_AUSWAHL = {  # classic selection controls bring their own blue tones (skill ppp-power-apps)
+FARBEN_AUSWAHL = {  # classic selection controls bring their own blue tones (skill power-apps)
     "Color": "BIRole.Text", "Fill": "BIRole.Surface", "BorderColor": "BIRole.Border",
     "ChevronBackground": "BIRole.Surface", "ChevronFill": "BIRole.Text",
     "ChevronHoverBackground": "BIRole.Page", "ChevronHoverFill": "BIRole.Text",

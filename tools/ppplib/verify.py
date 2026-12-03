@@ -401,12 +401,12 @@ def run_script(rep: Report, short: str, every: list, by_name: dict, scripts: dic
         if op == "RunScriptProd":
             rep.warn(f"{label} takes the script from the OneDrive of the connection's account; its scriptId breaks in another "
                      "environment or account. Use Run script from SharePoint library with the script in a library whose "
-                     "site, library and script ID are environment variables (skill ppp-office-scripts).")
+                     "site, library and script ID are environment variables (skill office-scripts).")
         fixed = [k for k in PLACES[op] if isinstance(p.get(k), str) and p[k] and not p[k].lstrip().startswith("@")
                  and "@{" not in p[k]]
         if fixed:
             rep.warn(f"{label}: fixed {', '.join(fixed)}; environment variables (Text) for them keep a move of site, library "
-                     "or account free of changes to the flow (skill ppp-office-scripts, references/flow.md)")
+                     "or account free of changes to the flow (skill office-scripts, references/flow.md)")
         foreach = [loop for loop in loops if (by_name.get(loop, ({},))[0] or {}).get("type") == "Foreach"]
         if foreach:
             rep.warn(f"{label} runs once per item of {foreach[-1]}: Run script allows 3 calls per 10 s and 1,600 per day "

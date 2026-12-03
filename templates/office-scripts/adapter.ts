@@ -1,4 +1,4 @@
-// {{title}} – Office Script, import adapter (ppp osts new --pattern adapter; skill ppp-office-scripts)
+// {{title}} – Office Script, import adapter (ppp osts new --pattern adapter; skill office-scripts)
 // The flow passes a file as base64 ("Get file content", then $content) and writes the rows it returns.
 // Before the parser: inspect real files of the source and write down here what they showed (format, version, encoding,
 // structure). Support exactly that; refuse anything else with status "error" and the reason, never read half a file.

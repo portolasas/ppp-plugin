@@ -1,5 +1,5 @@
 // {{title}} – Office Script, write rows into a table in one call (ppp osts new --pattern table-write;
-// skill ppp-office-scripts). Instead of "Add a row into a table" per item: the flow passes the whole array
+// skill office-scripts). Instead of "Add a row into a table" per item: the flow passes the whole array
 // ("Switch to input entire array") and the script writes it with addRows. More than about 10,000 cells per call:
 // split the array in the flow (Do until with a start index), each call stays under 120 s and 5 MB.
 
