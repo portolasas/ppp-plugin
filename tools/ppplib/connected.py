@@ -611,7 +611,8 @@ def report_imported(root: Path, env: dict, entry: dict, parts: dict, log: dict |
     print(BY_HAND)
     if kind == "move":
         if parts.get("apps"):
-            print(f"Share and publish the app in {env['alias']} by hand.")
+            print(f"By hand in {env['alias']}: open the app in Studio, add its data sources, add or refresh its flows, "
+                  "then save, publish and share it.")
         print(f"Next: the user test in {env['alias']}; ppp tenant --environment {env['alias']} shows its state. No ppp export "
               f"from there: the project's base stays {entry.get('source', '?')}.")
     elif entry.get("restore"):

@@ -139,7 +139,7 @@ The agent asks name, prefix, modules, mode (small, medium, large), storage and h
 After a break the agent continues from `STATE.md`.
 
 ### 4. Updates
-VS Code fetches new versions itself (with `extensions.autoUpdate`, about every 24 hours); reload the window afterwards. A copy the install link put into the Copilot runtime (`~/.copilot/installed-plugins`, the preselected "Copilot") gets no update from "Update Plugins": type `/plugin update ppp` in a chat of the Agents view, then reload the window. `ppp check` names the way when a newer release is out. In Claude Code, for each plugin you installed:
+VS Code fetches new versions itself (with `extensions.autoUpdate`, about every 24 hours). By hand: in the Agents view Customizations › Plugins, the circular arrow "Check for and Apply Updates" (the same as "Chat: Update Plugins" in the Command Palette); reload the window afterwards ("Developer: Reload Window"). A copy the install link put into the Copilot runtime (`~/.copilot/installed-plugins`, the preselected "Copilot") gets no update from the arrow: type `/plugin update ppp` in a chat of the Agents view, then reload the window. If `/plugin update ppp` reports that the plugin is not found, VS Code manages your copy: use the arrow. `ppp check` names the way when a newer release is out. In Claude Code, for each plugin you installed:
 ```
 /plugin marketplace update ppp
 /plugin uninstall ppp@ppp

@@ -18,7 +18,7 @@ A move takes the fresh export of the main solution from the project's environmen
 | `DRIFT:` | The target differs from the version it got. Card: overwrite (`--accept-drift`, then `CONFIRM FIRST` again) or stop and build the change in the project's environment; nothing is taken over into the project |
 | `RUNNING:` | The same command follows the move |
 | `FAILED:` | The ZIP and the version are used up for this target; the project's environment is untouched. The next move needs a new version there, as under `Version … is not higher` below. Cause: skill diagnose |
-| `IMPORTED:` | Step 6; one card for what stays by hand: share and publish the app, the user test |
+| `IMPORTED:` | Step 6; one card for what stays by hand: with an app its follow-up card (skill golive, 3a), the user test |
 
 Refusals that need you:
 - `The publisher … in <target> differs from the one of the export` or `The prefix … belongs to the publisher …`: ppp never changes a publisher; card, and the user decides (settings of the project or publisher in the target), then the move again.

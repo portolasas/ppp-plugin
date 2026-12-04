@@ -16,6 +16,7 @@
   Right: `LaufId eq '@{triggerBody()?['text']}'` · wrong: `@concat('LaufId eq ''',…,'''')`
 
 ## Scaffolds and placeholders
+- A new cloud flow is created in Power Automate › Create, saved, then added to the solution (Add existing › Automation › Cloud flow › Outside Dataverse); New in the solution opens the old designer, where editing is unreliable [B]. The card: skill package step 2.
 - A new instant flow cannot be saved with the trigger alone; add a temporary `Compose`. [B]
 - Connector metadata (dataset and table IDs, operation schema, paths of header and body parameters) comes from a placeholder action the designer saved, plus a fresh export. An empty body `{}` disappears on export and proves nothing; use a non-empty dummy body. [B]
 - A placeholder flow with an automatic trigger (a new item, a schedule) stays off and writes no data; one with a manual trigger may stay on, it runs only when started. [B]

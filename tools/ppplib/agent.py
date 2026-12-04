@@ -294,10 +294,12 @@ def update_way(plugin: Path = PLUGIN) -> str:
     # "Update Plugins" does not reach it (pilot 27.11., review)
     if "installed-plugins" in where:
         return ("type /plugin update ppp in a chat of the Agents view, then 'Developer: Reload Window' (this copy lies in "
-                "~/.copilot/installed-plugins, where 'Update Plugins' of VS Code finds no new version)")
+                "~/.copilot/installed-plugins, which the circular arrow under Customizations > Plugins does not reach)")
+    # a copy VS Code manages: the circular arrow 'Check for and Apply Updates' runs 'Chat: Update Plugins'; here
+    # /plugin update ppp answers that the plugin is not found (company computer 03.12., VS Code 1.148)
     if "agentplugins" in where or "agent-plugins" in where:
-        return ("'Update Plugins' in the Extensions view of VS Code (search @agentPlugins), then 'Developer: Reload "
-                "Window'")
+        return ("in the Agents view Customizations > Plugins, the circular arrow 'Check for and Apply Updates' (or 'Chat: "
+                "Update Plugins' in the Command Palette), then 'Developer: Reload Window'")
     if "/.claude/" in where:
         return "in Claude Code /plugin marketplace update ppp, /plugin uninstall ppp@ppp, /plugin install ppp@ppp"
     return "update ppp as its README says (Updates)"
@@ -306,8 +308,9 @@ def update_way(plugin: Path = PLUGIN) -> str:
 def update_copy(timeout: float = 5, latest=latest_release, plugin: Path = PLUGIN) -> str | None:
     """ppp check: a copy of the plugin from the marketplace (no clone) older than the newest release names the way to
     update it. Pilot 27.11.: the copy of the Copilot runtime stayed on 0.27.x, 'Update Plugins' found nothing, and only
-    /plugin update ppp in the chat brought 0.28.4. Silent offline, in a clone (update_clone does that) and with
-    PPP_NO_FETCH=1 (tests)."""
+    /plugin update ppp in the chat brought 0.28.4. Company computer 03.12.: for a copy VS Code manages, /plugin update
+    ppp found no plugin, the circular arrow under Customizations > Plugins brought 0.31.0. Silent offline, in a clone
+    (update_clone does that) and with PPP_NO_FETCH=1 (tests)."""
     if os.environ.get("PPP_NO_FETCH") or (plugin.parent / ".git").exists() or not shutil.which("git"):
         return None
     newest = latest(timeout)

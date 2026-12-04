@@ -31,7 +31,7 @@ The keys stay those of the former `listen_definition.json` (German keys, kept so
 `ppp setupflow --check` checks the file (and `ppp setupflow` before it writes): names, Name/StaticName, types, CHOICES and `werte`, prefix, start values against the fields, the fields the setup parts need.
 
 ## Build the flow
-1. Scaffold by the user (tenant-step card): instant flow `<prefix>_Setup` with a text input **Phase**, one "Send an HTTP request to SharePoint" whose Site Address is the environment variable of the site, and "Respond to a PowerApp or flow" with one text output **ergebnis**. Export, `ppp unpack`.
+1. Scaffold by the user (tenant-step card; created in Power Automate and taken into the solution as in [skill package step 2](../../package/SKILL.md)): instant flow `<prefix>_Setup` with a text input **Phase**, one "Send an HTTP request to SharePoint" whose Site Address is the environment variable of the site (one line on the card: if the variable cannot be picked, enter the address directly, save, then pick the variable), and "Respond to a PowerApp or flow" with one text output **ergebnis**. Export, `ppp unpack`.
 2. `ppp setupflow` writes the logic from `schema.json` into the scaffold; every other byte of the file stays. It prints the writing actions; check with `ppp verify --retry-none <list>`.
 3. Test it locally with `wdl_sim.Site` (list and field administration in the simulator) in `tests/` via `ppp run`.
 

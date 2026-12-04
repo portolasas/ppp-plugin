@@ -2,6 +2,9 @@
 
 List design, field XML and the setup flow are in the skill sharepoint.
 
+## Site Address
+- An environment variable the designer does not offer in Site Address: enter the address directly, save, then pick the variable [B]. Every card with such an action carries this as one line.
+
 ## Lists and items
 - Multi-line text columns are unsuitable for emptiness checks in a filter query; keep a dedicated Boolean or choice flag (e.g. `HatFehler`). [B]
 - Hyperlink columns: `Get items` returns the URL as text, REST ("Send an HTTP request to SharePoint") an object `{Url, Description}`: read `?['Url']`, text functions on the object fail the run. Writing an empty string is invalid; write an object with `Url` and `Description`. [B] (SP-20261026-WIN-01)

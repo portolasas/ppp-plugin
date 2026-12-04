@@ -2,6 +2,14 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.31.2 (2026-12-03)
+- Gerüst-Karte (Skill package Schritt 2, Setup-Flow): ein neuer Cloud-Flow entsteht über Power Automate › Erstellen und wird danach mit Add existing › Automation › Cloud flow › Outside Dataverse (deutsch: Vorhandene hinzufügen › Automatisierung › Cloud-Flow › Außerhalb von Dataverse) in die Lösung aufgenommen; die Karte sagt, warum nicht über Neu in der Lösung: dort öffnet der alte Designer, und die Bearbeitung ist unzuverlässig (Aufnahmen mit einem Testprojekt)
+- Jede Karte mit einer SharePoint-Aktion, deren Websiteadresse eine Umgebungsvariable ist, nennt in einer Zeile den Umweg: lässt sich die Variable nicht auswählen, zuerst die Adresse direkt eintragen, speichern, dann die Variable wählen
+- Nacharbeit-Karte nach dem Import einer App (Skill golive, Punkt 3a, verbunden und offline): im Studio die Datenquellen hinzufügen und die Flows hinzufügen oder aktualisieren, dann speichern, veröffentlichen und teilen; ppp import nennt das nach einem Umzug mit App in der Zeile By hand in <Ziel>
+
+## 0.31.1 (2026-12-03)
+- ppp check nennt bei einem neueren Release für eine Kopie, die VS Code verwaltet, den Kreispfeil „Check for and Apply Updates“ unter Customizations › Plugins in der Agents-Ansicht statt der Erweiterungsleiste; dort meldet /plugin update ppp, das Plugin werde nicht gefunden (Firmenrechner 03.12.). Für die Kopie im Copilot-Runtime (~/.copilot/installed-plugins) bleibt /plugin update ppp, denn der Kreispfeil erreicht sie nicht
+
 ## 0.31.0 (2026-12-03)
 - Skills ohne das Präfix ppp-: der Schrägstrich-Befehl lautet /ppp:intake statt /ppp:ppp-intake, denn VS Code und Claude Code setzen den Plugin-Namen selbst davor (PL-9 geändert 03.12.). Zuordnung: ppp-intake → intake, ppp-clarify → clarify, ppp-prototype → prototype, ppp-package → package, ppp-diagnose → diagnose, ppp-docs → docs, ppp-golive → golive, ppp-setup → setup, ppp-audit → audit, ppp-quick → quick, ppp-app-walk → app-walk; die Modul-Skills heißen wie ihr Modul: power-automate, power-apps, sharepoint, power-bi, copilot-studio, office-scripts
 - Nach dem Update und Developer: Reload Window gibt es die alten Namen nicht mehr. Dateien in bestehenden Projekten (CHANGE.md, STATE.md) dürfen sie weiter nennen; der Agent sollte den neuen Namen in seiner Liste finden (an einer Sitzung noch unbelegt)
