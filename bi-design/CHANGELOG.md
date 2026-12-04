@@ -4,6 +4,21 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.34.0 – 2026-12-04
+- **Gerendert (neu):** zweiter Weg neben PowerPoint. `bippt html` baut einen Vortrag als eine `index.html` mit Szenen,
+  Klickschritten, Zoom und Vollbild-Clips (offline über `file://`), dazu eine statische PowerPoint zum Verteilen.
+  Die feste Hülle (Version 1.0.0) liegt in `tools/bippt/html/`: Bühne 16:9, Kopf- und Fußzeile mit Kapitelleiste und
+  Fortschritt, Bedienung mit Hilfe-Overlay (H), Übersicht mit Anhang (O), Notizen mit Uhr (N), Clips frisch bei jedem
+  Betreten (R lädt neu). Bausteine `titel`, `agenda`, `kapitel`, `karten`, `text_bild`, `zahlen`, `zoom`, `station`,
+  `schluss`, `folie`; eigene Szenen eines Decks registrieren sich mit `@szene`. Ein Deck-Ordner enthält nur Inhalt.
+- Befehle `bippt html neu|bauen|szenen|pruefen|pptx|clips|aufnahmen|drehbuch`; `bippt umgebung --gerendert` prüft
+  Playwright, Edge oder Chrome und ffmpeg, `bippt einrichten --gerendert` installiert playwright und imageio-ffmpeg.
+- Wahl am Anfang jeder neuen Präsentation (Karte Klassisch oder Gerendert) in bi-ppt (Modus G) und bi-inhalt
+  (Schritt 0); ohne klare Antwort gilt Klassisch. bi-inhalt hat für den gerenderten Weg einen ausführlicheren Dialog
+  mit Drehbuch, Tonspur, Aufnahme-Drehbuch und Feedbackrunden. Doku: `skills/bi-ppt/reference/gerendert.md`,
+  `skills/bi-inhalt/reference/gerendert.md`; erfundenes Beispiel-Deck `skills/bi-ppt/beispiele/gerendert/`.
+- Das Skill-Paket für den Copilot Agent Builder läuft ohne `tools/bippt/html/` weiter; dort entfällt die Wahl.
+
 ## 0.33.0 – 2026-12-04
 - `bi-ppt` liest ein Transkript in einem ppp-Projekt über seine aufbereiteten Teile
   `inputs/transcripts/<name>.prepared*.md` (Rollen statt Namen, `ppp transcript`), nicht roh.

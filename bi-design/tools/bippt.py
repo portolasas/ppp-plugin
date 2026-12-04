@@ -5,8 +5,9 @@
 `bippt umgebung` nennt den Aufruf mit vollem Pfad.
 
 Befehle
-  umgebung                     Python, Pakete, Vorlage, Marke, Icons, Renderweg, alte Kopien prüfen
-  einrichten                   Python-Pakete installieren (pip --user, kein venv)
+  umgebung [--gerendert]       Python, Pakete, Vorlage, Marke, Icons, Renderweg, alte Kopien prüfen; --gerendert dazu
+                               Playwright, Edge oder Chrome, ffmpeg, Schrift und Logo für den gerenderten Weg
+  einrichten [--gerendert]     Python-Pakete installieren (pip --user, kein venv); --gerendert dazu playwright, imageio-ffmpeg
   aufraeumen [--ja]            alte Kopien von BI-PPT 1.x und PPP 0.17 im Benutzerordner zeigen bzw. löschen
   konfig [--setze k=v …]       Einstellungen zeigen/setzen (~/.bi-ppt/config.json)
   lesen <datei…> [-o md]       Quellen als Text (vtt, docx, pptx, pdf, xlsx, md)
@@ -26,6 +27,8 @@ Befehle
   umwandeln entwurf|stil <pptx> [-o ziel]            fremdes Deck ins BI-Design
   vorlage <bi-deck.pptx> [-o ziel]                   BI-Vorlage aus einem Deck im BI-Master erzeugen
   neu <ordner> [--name N]      Startgerüst: Spezifikation mit Beispielfolien anlegen
+  html neu|bauen|szenen|pruefen|pptx|clips|aufnahmen|drehbuch …   gerenderte Präsentation (eine index.html mit Szenen,
+                               Klickschritten, Zoom, Clips) aus der Hülle im Plugin; bippt html -h
 """
 import argparse
 import json
@@ -79,7 +82,7 @@ def _alte_kopien():
     return treffer
 
 
-def _umgebung(_):
+def _umgebung(a):
     import importlib
     from bippt import __version__, konfig
     print(f"bi-design {__version__} · {konfig.rechner()}")
@@ -119,13 +122,43 @@ def _umgebung(_):
     for p in _alte_kopien():
         print(f"  ALT     {p} (alte Kopie: bippt aufraeumen)")
         ok = False
+    if getattr(a, "gerendert", False):
+        try:
+            ok = _umgebung_gerendert(m) and ok
+        except ImportError:
+            print("  FEHLT   gerendert: tools/bippt/html/ fehlt in diesem Paket (nur im Plugin bi-design)")
+            ok = False
     print("ERGEBNIS: " + ("OK" if ok else "UNVOLLSTÄNDIG"))
     return 0 if ok else 1
 
 
-def _einrichten(_):
+def _umgebung_gerendert(m):
+    """Zusatz für den gerenderten Weg (bippt html): Playwright, Browser, ffmpeg, Schrift und Logo in asset_root."""
+    from bippt.html import HUELLE_VERSION, werkzeuge
+    print(f"Gerendert (Hülle {HUELLE_VERSION})")
+    zeilen, ok = werkzeuge.bericht()
+    for z in zeilen:
+        print(z)
+    ar = m.asset_root
+    fonts = (m.assets or {}).get("fonts", "Boehringer_Forward_Latin_Cycrillic_Greek/<Head|Text>/x").split("<")[0]
+    n_font = len(list((Path(ar) / fonts).rglob("*.woff2"))) if ar and (Path(ar) / fonts).is_dir() else 0
+    print(f"  {'ok' if n_font else 'WARN':7} Schrift {f'{n_font} woff2 in {Path(ar) / fonts}' if n_font else '(nicht in asset_root: installierte Schrift oder Ersatzschrift)'}")
+    from bippt.html import bausteine
+    bausteine._CTX[0] = type("K", (), {"marke": m, "asset_root": ar})()
+    try:
+        lg = bausteine.logo("Dark_Green")
+    finally:
+        bausteine._CTX[0] = bausteine._Leer()
+        bausteine._CACHE.clear()
+    print(f"  {'ok' if lg else 'WARN':7} Logo {'aus asset_root' if lg else '(nicht in asset_root: Präsentation ohne Logo)'}")
+    return ok
+
+
+def _einrichten(a):
     befehl = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-U",
               "-r", str(TOOL.parent / "requirements.txt")]
+    if getattr(a, "gerendert", False):
+        befehl += ["-r", str(TOOL.parent / "requirements-gerendert.txt")]
     if sys.prefix == getattr(sys, "base_prefix", sys.prefix):
         befehl.insert(4, "--user")  # kein venv: Gruppenrichtlinien sperren es oft
     print("Ausführen: " + " ".join(f'"{x}"' if " " in x else x for x in befehl), flush=True)
@@ -133,7 +166,7 @@ def _einrichten(_):
         print("FEHLER: pip gescheitert. Hinter einem Proxy: pip config set global.proxy http://<proxy>:<port>, "
               "dann erneut.")
         return 1
-    return _umgebung(None)
+    return _umgebung(a)
 
 
 def _weg(p):
@@ -317,8 +350,8 @@ def _neu(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bippt", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("umgebung").set_defaults(fn=_umgebung)
-    sub.add_parser("einrichten").set_defaults(fn=_einrichten)
+    p = sub.add_parser("umgebung"); p.add_argument("--gerendert", action="store_true"); p.set_defaults(fn=_umgebung)
+    p = sub.add_parser("einrichten"); p.add_argument("--gerendert", action="store_true"); p.set_defaults(fn=_einrichten)
     p = sub.add_parser("aufraeumen"); p.add_argument("--ja", action="store_true"); p.set_defaults(fn=_aufraeumen)
     p = sub.add_parser("konfig"); p.add_argument("--setze", nargs="*"); p.set_defaults(fn=_konfig)
     p = sub.add_parser("lesen"); p.add_argument("dateien", nargs="+"); p.add_argument("-o"); p.set_defaults(fn=_lesen)
@@ -350,6 +383,12 @@ def main(argv=None):
     p.set_defaults(fn=_umwandeln)
     p = sub.add_parser("vorlage"); p.add_argument("pptx"); p.add_argument("-o"); p.set_defaults(fn=_vorlage)
     p = sub.add_parser("neu"); p.add_argument("ordner"); p.add_argument("--name", default="Praesentation"); p.set_defaults(fn=_neu)
+    try:  # Skill-Paket für Copilot (Repo Agents) enthält tools/bippt/html/ nicht: dort gibt es nur den klassischen Weg
+        from bippt.html.cli import einhaengen
+    except ImportError:
+        einhaengen = None
+    if einhaengen:
+        einhaengen(sub)
     a = ap.parse_args(argv)
     return a.fn(a)
 

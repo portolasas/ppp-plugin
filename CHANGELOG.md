@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.0 (2026-12-04)
+- bi-design: gerenderter Weg neben PowerPoint (bippt html): Vortrag als eine index.html mit Szenen, Klickschritten, Zoom und Vollbild-Clips, offline über file://, dazu eine statische PowerPoint zum Verteilen; feste Hülle 1.0.0 in tools/bippt/html/ mit 10 Bausteinen, eigene Szenen eines Decks über @szene
+- bi-design: Wahl Klassisch oder Gerendert am Anfang jeder neuen Präsentation (bi-ppt Modus G, bi-inhalt Schritt 0); bi-inhalt mit ausführlichem Dialog, Drehbuch, Aufnahme-Drehbuch und Feedbackrunden für den gerenderten Weg
+- bi-design: bippt umgebung --gerendert und bippt einrichten --gerendert (Playwright, Edge oder Chrome, ffmpeg); das Skill-Paket für Copilot läuft ohne den neuen Teil
+
 ## 0.33.0 (2026-12-04)
 - ppp transcript: Teams-Transkripte (.vtt, .docx, .txt) als nummerierte Zeilen mit Rollen statt Namen, in Teilen bis 18 KB
 - Referenz clarify/references/transcripts.md: ein allgemeiner lesender Subagent wertet das Transkript aus, ppp prueft Lesestand und Belege, fragt auf Karten und schreibt erst dann (Source je Aussage); Verweise in intake, clarify, package und quick

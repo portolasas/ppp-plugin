@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Erfundener Raumplan für das Beispiel-Deck (bi-design, gerendert). Farben: Markenfarben ohne Abstufungen. -->
+  <rect width="1600" height="900" fill="#FFFFFF"/>
+  <rect x="60" y="60" width="1480" height="780" fill="#F6F5F3" stroke="#08312A" stroke-width="6"/>
+  <rect x="60" y="400" width="1480" height="100" fill="#E5E3DE"/>
+  <text x="800" y="462" font-size="30" fill="#08312A" text-anchor="middle" font-weight="700" letter-spacing="4">FLUR</text>
+  <g font-size="40" font-weight="700" fill="#08312A">
+    <rect x="100" y="100" width="420" height="260" fill="#00E47C"/>
+    <text x="130" y="170">Raum A</text>
+    <text x="130" y="220" font-size="28" font-weight="400">4 Plätze · Bildschirm</text>
+    <text x="130" y="320" font-size="26" font-weight="700">FREI</text>
+    <rect x="560" y="100" width="460" height="260" fill="#E5E3DE"/>
+    <text x="590" y="170">Raum B</text>
+    <text x="590" y="220" font-size="28" font-weight="400">6 Plätze · Bildschirm, Kamera</text>
+    <text x="590" y="320" font-size="26" font-weight="700">BELEGT</text>
+    <rect x="1060" y="100" width="440" height="260" fill="#00E47C"/>
+    <text x="1090" y="170">Raum C</text>
+    <text x="1090" y="220" font-size="28" font-weight="400">10 Plätze · Beamer, Kamera</text>
+    <text x="1090" y="320" font-size="26" font-weight="700">FREI</text>
+    <rect x="100" y="540" width="300" height="260" fill="#E5E3DE"/>
+    <text x="130" y="610">Raum D</text>
+    <text x="130" y="660" font-size="28" font-weight="400">2 Plätze</text>
+    <text x="130" y="760" font-size="26" font-weight="700">BELEGT</text>
+    <rect x="440" y="540" width="580" height="260" fill="#FFFFFF" stroke="#08312A" stroke-width="3"/>
+    <text x="470" y="610">Teeküche</text>
+    <rect x="1060" y="540" width="440" height="260" fill="#00E47C"/>
+    <text x="1090" y="610">Raum E</text>
+    <text x="1090" y="660" font-size="28" font-weight="400">6 Plätze · Bildschirm</text>
+    <text x="1090" y="760" font-size="26" font-weight="700">FREI</text>
+  </g>
+</svg>

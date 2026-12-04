@@ -1,0 +1,96 @@
+{
+  "format": "gerendert",
+  "titel": "Besprechungsräume in drei Schritten buchen",
+  "untertitel": "Erfundenes Beispiel für den gerenderten Weg von bi-design",
+  "anlass": "Beispiel-Deck",
+  "vortragender": "Vortragende Person · Rolle",
+  "datum": "",
+  "kopf": "Räume buchen",
+  "zweck": "Nach dieser Präsentation sollen Mitarbeitende Räume über die Raumsuche im Kalender buchen und nicht benötigte Buchungen absagen.",
+  "quellen": ["Erfundene Beispielzahlen, nur zur Vorführung"],
+  "dokument": "DREHBUCH.md",
+  "pptx": "Raeume_buchen_statisch.pptx",
+  "kapitel": [
+    {"name": "Ausgangslage", "minuten": 2},
+    {"name": "So geht es", "minuten": 3},
+    {"name": "Schluss", "minuten": 1}
+  ],
+  "folien": [
+    {
+      "szene": "titel",
+      "titel": "Besprechungsräume in drei Schritten buchen",
+      "icon": "calendar",
+      "notizen": "Begrüßung. Heute geht es um eine Kleinigkeit, die jeden Tag Zeit kostet: einen freien Raum finden und buchen."
+    },
+    {
+      "szene": "agenda",
+      "titel": "Agenda",
+      "notizen": "Drei Teile: wo es heute hakt, wie die Buchung in drei Schritten geht, und worum wir bitten. Zusammen sechs Minuten."
+    },
+    {
+      "szene": "zahlen",
+      "kapitel": "Ausgangslage",
+      "titel": "Die Suche nach einem Raum kostet mehr Zeit als die Buchung",
+      "klick": true,
+      "zahlen": [
+        {"wert": "12 Min.", "label": "Suche je Buchung", "text": "Räume einzeln anfragen und vergleichen", "icon": "clock"},
+        {"wert": "30 %", "label": "gebuchte Räume bleiben leer", "text": "Termine fallen aus, die Buchung bleibt", "icon": "door-open-wave"},
+        {"wert": "5", "label": "Schritte bis zur Buchung", "text": "Liste, Anfrage, Antwort, Termin, Bestätigung", "icon": "footsteps"}
+      ],
+      "band": {"label": "Daraus folgt:", "text": "Wer die Raumsuche nutzt, spart die Suche; wer absagt, gibt Räume frei."},
+      "quelle": "Erfundene Beispielzahlen, nur zur Vorführung",
+      "notizen": "[Klick] Zwölf Minuten Suche je Buchung. [Klick] Fast jeder dritte gebuchte Raum bleibt leer. [Klick] Fünf Schritte, bis eine Buchung steht. [Klick] Daraus folgt: Suche abkürzen und Räume freigeben."
+    },
+    {
+      "szene": "vorher_nachher",
+      "kapitel": "Ausgangslage",
+      "titel": "Aus fünf Schritten werden drei",
+      "vorher": ["Raumliste öffnen", "Räume einzeln anfragen", "Antworten abwarten", "Termin anlegen", "Bestätigung prüfen"],
+      "nachher": ["Termin anlegen", "Raumsuche: Größe und Ausstattung wählen", "freien Raum wählen und senden"],
+      "band": {"label": "Ergebnis:", "text": "Der Kalender zeigt nur freie Räume; die Bestätigung kommt sofort."},
+      "notizen": "Links der bisherige Weg mit fünf Schritten. [Klick] Rechts der neue Weg: Die Raumsuche steckt im Termin selbst. [Klick] Ergebnis: nur freie Räume, Bestätigung sofort."
+    },
+    {
+      "szene": "zoom",
+      "kapitel": "So geht es",
+      "titel": "Der Raumplan zeigt freie Räume auf einen Blick",
+      "klick": true,
+      "punkte": ["**Grün:** frei zur gewählten Zeit", "**Grau:** belegt", "Größe und Ausstattung stehen am Raum"],
+      "bild": "raumplan",
+      "adresse": "Raumplan · 3. Obergeschoss (Beispiel)",
+      "notizen": "[Klick] Grün heißt frei. [Klick] Grau heißt belegt. [Klick] Am Raum stehen Plätze und Ausstattung. [Klick] Hier der Plan im Vollbild."
+    },
+    {
+      "szene": "station",
+      "id": "S01",
+      "kapitel": "So geht es",
+      "titel": "Einen Raum für sechs Personen buchen",
+      "ort": "Kalender",
+      "sehen": ["Neuen Termin anlegen", "Raumsuche öffnen, sechs Plätze und Bildschirm wählen", "Freien Raum wählen, Termin senden", "Die Bestätigung erscheint im Kalender"],
+      "wer": [["Mitarbeitende", "bucht einen Raum für eine Besprechung"]],
+      "achten": "Die Raumsuche zeigt nur Räume, die zur gewählten Zeit frei sind.",
+      "ziel": "1:30",
+      "einblendungen": [{"t": 1, "bis": 4, "text": "Raumsuche im neuen Termin"}],
+      "notizen": "Kurz einordnen: Gleich sehen Sie die Buchung einmal von Anfang bis Ende. [Klick] Clip läuft. Achten Sie darauf, dass nur freie Räume erscheinen."
+    },
+    {
+      "szene": "schluss",
+      "kapitel": "Schluss",
+      "eyebrow": "Unsere Bitte",
+      "titel": "Raumsuche nutzen, nicht benötigte Buchungen absagen",
+      "punkte": ["Ab heute die Raumsuche im Termin nutzen", "Buchungen absagen, sobald ein Termin ausfällt"],
+      "kontakt": "Rückfragen: Team Arbeitsplatz (Beispiel)",
+      "notizen": "Kernsatz wiederholen, die zwei Bitten nennen, Fragen einladen."
+    },
+    {
+      "szene": "folie",
+      "anhang": true,
+      "titel": "Anhang: Räume im 3. Obergeschoss",
+      "tabelle": {
+        "kopf": ["Raum", "Plätze", "Ausstattung"],
+        "zeilen": [["Raum A", "4", "Bildschirm"], ["Raum B", "6", "Bildschirm, Kamera"], ["Raum C", "10", "Beamer, Kamera"], ["Raum D", "2", "–"]]
+      },
+      "quelle": "Erfundenes Beispiel"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+/* Szene vorher_nachher (Beispiel-Deck): Präfix vn-, Farben nur über die Variablen der Hülle */
+.vn{flex:1;min-height:0;display:grid;grid-template-columns:1fr 64px 1fr;gap:28px;align-items:start}
+.vn-sp{padding:28px 32px 20px;background:var(--wh)}
+.vn-sp h3{margin:0 0 18px;font:700 15px/1 var(--head);letter-spacing:.16em;text-transform:uppercase}
+.vn-sp ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.vn-sp li{display:grid;grid-template-columns:40px 1fr;align-items:baseline;font:400 23px/1.35 var(--text)}
+.vn-sp li b{font:700 20px var(--head);color:var(--g7)}
+.vn-nachher{background:var(--dg);color:var(--wh)}
+.vn-nachher li b{color:var(--ag)}
+.vn-pfeil{align-self:center;justify-self:center;width:44px;height:6px;border-radius:3px;background:var(--dg);position:relative}
+.vn-pfeil::after{content:"";position:absolute;right:-2px;top:50%;width:18px;height:18px;border-right:6px solid var(--dg);
+ border-top:6px solid var(--dg);border-radius:2px;transform:translateY(-50%) rotate(45deg)}
+.vn-nachher[data-s]{opacity:0;transform:translateX(22px);transition:opacity .6s var(--ease),transform .7s var(--ease)}
+.vn-nachher[data-s].an{opacity:1;transform:none}

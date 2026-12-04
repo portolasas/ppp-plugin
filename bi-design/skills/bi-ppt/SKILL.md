@@ -1,6 +1,6 @@
 ---
 name: bi-ppt
-description: BI-PPT – erstellt PowerPoint-Präsentationen im Boehringer-Ingelheim-Design (offizieller BI-Master v2.1) aus gegebenen Informationen (Transkripte, Projektaufträge, Notizen, Excel), erzeugt neue angepasste Versionen bestehender Präsentationen (z. B. Projektteam-Update → Steering-Committee-Update) ändert einzelne Folien bestehender Decks gezielt und wandelt Präsentationen in fremdem Design ins BI-Design um. Schreibt zu jedem Deck die Folienbeschreibung <Name>.md (Inhalt und Gestaltung je Folie). Arbeitet mit Spezifikation (JSON) + Generator bippt (Folientypen Status, Vergleich, Prozess, Timeline/Gantt, Maßnahmen, Kennzahlen, Diagramm, Tabelle …), prüft Brand-Regeln und rendert zur Sichtprüfung. Laden bei jeder Anfrage zu Folien, Präsentation, Deck, PowerPoint, PPT, Steering-/Projekt-Update, „im BI-Design“, „Folien umwandeln“ oder „Folie ändern“.
+description: BI-PPT – erstellt PowerPoint-Präsentationen im Boehringer-Ingelheim-Design (offizieller BI-Master v2.1) aus gegebenen Informationen (Transkripte, Projektaufträge, Notizen, Excel), erzeugt neue angepasste Versionen bestehender Präsentationen (z. B. Projektteam-Update → Steering-Committee-Update) ändert einzelne Folien bestehender Decks gezielt und wandelt Präsentationen in fremdem Design ins BI-Design um. Zweiter Weg: gerenderte HTML-Präsentation mit Szenen, Klickschritten, Zoom und Vollbild-Clips (bippt html), dazu eine statische PowerPoint. Schreibt zu jedem Deck die Folienbeschreibung <Name>.md (Inhalt und Gestaltung je Folie). Arbeitet mit Spezifikation (JSON) + Generator bippt (Folientypen Status, Vergleich, Prozess, Timeline/Gantt, Maßnahmen, Kennzahlen, Diagramm, Tabelle …), prüft Brand-Regeln und rendert zur Sichtprüfung. Laden bei jeder Anfrage zu Folien, Präsentation, Deck, PowerPoint, PPT, Steering-/Projekt-Update, „im BI-Design“, „Folien umwandeln“ oder „Folie ändern“.
 ---
 
 # BI-PPT – Präsentationen im BI-Design
@@ -38,6 +38,11 @@ Abschnitt zwischen `<!-- bippt:folienbeschreibung … -->` und `<!-- /bippt:foli
 Liegt der Arbeitsordner in einem Git-Repo (`git rev-parse --show-toplevel` gelingt), danach `git pull`.
 
 ## 1. Modus erkennen
+**Wahl des Wegs:** Bei jeder neuen Präsentation (Modus I und N) zuerst die Karte „Klassisch oder Gerendert“ aus
+[reference/gerendert.md](reference/gerendert.md) › Wahl am Anfang zeigen, Empfehlung nach Anlass (Status-Updates
+klassisch, Vorträge vor Leitungsgremien und Schulungen mit Clips gerendert). Klassisch ist der Standard und läuft wie
+unten beschrieben; gerendert ist Modus G. Hat der Nutzer den Weg schon genannt, nicht erneut fragen.
+
 | Modus | Auslöser | Ablauf |
 |---|---|---|
 | **I – Inhalt** | neue Präsentation ohne fertigen Inhalt, oder „Inhalt ausarbeiten“ | Skill **bi-inhalt**, danach N mit Briefing |
@@ -46,6 +51,7 @@ Liegt der Arbeitsordner in einem Git-Repo (`git rev-parse --show-toplevel` gelin
 | **Ä – Ändern** | einzelne Folien eines bestehenden Decks korrigieren, ergänzen, umstellen | §2 → §3a → §4 |
 | **U – Umwandeln** | PPT in fremdem/altem Design → BI-Design, auch Decks aus der Erstellen-Funktion von Copilot | [reference/umwandeln.md](reference/umwandeln.md); gut gestaltete Decks mit `bippt umwandeln marke` |
 | **P – Prüfen** | „passt das zum Brand?“ | `bippt pruefen` + `bippt rendern` → Befunde mit Folie, Regel, Fix |
+| **G – Gerendert** | Wahl „Gerendert“, ein Deck-Ordner mit `format: "gerendert"` in der Spec, „HTML-Präsentation“, „mit Clips“ | `bippt umgebung --gerendert`, Inhalt mit **bi-inhalt** (Weg gerendert), dann [reference/gerendert.md](reference/gerendert.md) §3; §2 bis §4 unten gelten nicht |
 
 Neue Präsentation ohne Briefing und ohne fertige Folienliste: zuerst fragen „Inhalt erst gemeinsam ausarbeiten (Empfehlung) oder
 direkt bauen?“. **Mit Briefing** (`<Name>_Inhalt.md` aus bi-inhalt) ist der Inhalt abgenommen: Titel und Inhalte wörtlich
@@ -146,6 +152,7 @@ Kein Renderweg? Dann nur `pruefen` und das im Abschluss sagen.
 - Nicht im Paket definiert (Bildsprache, Freiraum) → „(offen, Brand Hub prüfen)“ statt raten.
 
 ## 7. Erweitern
+Gerendert (neue Bausteine, Tasten, eigene Szenen): [reference/gerendert.md](reference/gerendert.md) › Erweitern.
 Nur im Repo von ppp (Ordner `plugin/bi-design/`), nie in der installierten Kopie. Neuer Folientyp: Funktion mit `@folientyp("name")` in
 `tools/bippt/folien.py` (Bausteine aus `bausteine.py`), Inhalt und Gestaltung für die Folienbeschreibung in
 `beschreiben.py`, Doku-Zeile in `reference/folientypen.md`, Beispiel in

@@ -6,7 +6,8 @@ Verbindlich ist der **BI-Master v2.1** (How-to slides): nur seine Designfarben u
 
 - **Skill `bi-designer`** – Marke für alles Visuelle: Farben (Tokens, Rollen, erlaubte Kontrastpaare), Schriften, Logo- und Symbolvarianten, 895 Icons, Rezepte für Power Apps, Power BI, PowerPoint/Word/Excel, Diagramme, Web, HTML-Mail, Teams-Karten. ppp nutzt ihn für Power-Apps-Theme, Prototypen und Power-BI-Theme.
 - **Agent und Skill `bi-ppt`** – PowerPoint im BI-Master v2.1: aus Transkripten, Projektaufträgen, Notizen oder Excel ein neues Deck bauen, eine neue Version eines bestehenden Decks erzeugen (z. B. Projektteam-Update → Steering-Update), fremde Decks ins BI-Design umwandeln, Brand-Regeln prüfen und zur Sichtprüfung rendern.
-- **Skill `bi-inhalt`** – arbeitet den Inhalt im Dialog aus (Ziel, Kernbotschaft, Storyline, Inhalt und Bildform je Folie) und übergibt ein abgenommenes Briefing an bi-ppt.
+- **Skill `bi-inhalt`** – arbeitet den Inhalt im Dialog aus (Ziel, Kernbotschaft, Storyline, Inhalt und Bildform je Folie) und übergibt ein abgenommenes Briefing an bi-ppt; für gerenderte Präsentationen ausführlicher, mit Drehbuch je Folie, Tonspur und Aufnahme-Drehbuch.
+- **Gerendert (`bippt html`)** – zweiter Weg neben PowerPoint: ein Vortrag als eine `index.html` mit Szenen, Klickschritten, Zoom und Vollbild-Clips, offline über `file://`, dazu eine statische PowerPoint zum Verteilen. Die Hülle (Bühne, Kopf- und Fußzeile, Bedienung, Bausteine) liegt mit eigener Version im Plugin; ein Deck-Ordner enthält nur Inhalt. Am Anfang jeder neuen Präsentation fragt der Agent, welcher Weg passt: klassisch für Status-Updates, gerendert für Vorträge vor Leitungsgremien und Schulungen mit Clips ([skills/bi-ppt/reference/gerendert.md](skills/bi-ppt/reference/gerendert.md)).
 - **Generator `bippt`** (Python, python-pptx) – baut die Folien aus einer Spezifikation (JSON) mit Folientypen wie Status, Vergleich, Prozess, Timeline/Gantt, Maßnahmen, Kennzahlen, Diagramm, Tabelle – und kopiert gestaltete Folien aus der offiziellen **BI Slide Library** (184 Folien) ins Deck und füllt sie (`{"bib": n, …}`, `bippt katalog`). Änderungen später = Spec ändern und neu bauen; bestehende Folien ändert `aendern` (Bild tauschen, Absätze, Läufe, Formen verschieben). Zu jedem Deck schreibt `bippt bauen` die Folienbeschreibung `<Name>.md` mit Baustand je Folie.
 
 ## Voraussetzungen
@@ -14,6 +15,8 @@ Verbindlich ist der **BI-Master v2.1** (How-to slides): nur seine Designfarben u
 - Python 3.9 oder neuer, aufgerufen wie bei ppp (Windows `python`, Mac `python3`), aber ohne `-I`, weil `-I` die mit
   `pip --user` installierten Pakete ausblendet. Die Pakete installiert `bippt einrichten` mit `pip --user`, ohne venv.
 - PowerPoint zum Rendern (Mac oder Windows); sonst nur Prüfen.
+- Nur für den gerenderten Weg: Edge oder Chrome, das Python-Paket playwright und für Clips ffmpeg
+  (`bippt umgebung --gerendert` prüft, `bippt einrichten --gerendert` installiert playwright und imageio-ffmpeg).
 - Für Logos und Icons der Ordner BrandDesign (nicht im Repo; Schriftdateien sind lizenziert).
 
 ## Kurzanleitung
@@ -80,14 +83,15 @@ Was sich geändert hat: [CHANGELOG.md](CHANGELOG.md).
 | `com.github.copilot/agents/bi-ppt.agent.md` | Agent für VS Code |
 | `agents/bi-ppt.md` | Subagent für Claude Code |
 | `skills/bi-designer/` | Markenregeln (`marken/<profil>/MARKE.md`, `tokens.json`, `icons.txt`), Rezepte je Medium |
-| `skills/bi-inhalt/` | Inhalt im Dialog, Briefing |
-| `skills/bi-ppt/` | Arbeitsweise, Rückfragen, Folientypen, Umwandeln, Beispiel-Spec |
-| `tools/` | Generator `bippt` und `requirements.txt` |
+| `skills/bi-inhalt/` | Inhalt im Dialog, Briefing; `reference/gerendert.md` Dialog für den gerenderten Weg |
+| `skills/bi-ppt/` | Arbeitsweise, Rückfragen, Folientypen, Umwandeln, Beispiel-Spec; `reference/gerendert.md` und `beispiele/gerendert/` (erfundenes Beispiel-Deck) für den gerenderten Weg |
+| `tools/` | Generator `bippt`, `requirements.txt`; `requirements-gerendert.txt` (playwright, imageio-ffmpeg) |
+| `tools/bippt/html/` | Hülle des gerenderten Wegs (Version in `__init__.py`): Bausteine, Bau, Sichtprüfung, statische PowerPoint, Clips, Drehbuch als PDF; `huelle/` mit Rahmen, Stil, Bedienung und Vorlagen für `bippt html neu` |
 | `vorlagen/BI_Vorlage_16x9.pptx` | Arbeitsvorlage aus dem BI-Master v2.1 (ohne Folien, ohne doppelte Layouts) |
 | `vorlagen/BI_Slide_Library.pptx` | offizielle BI Slide Library 3.3 (September 2026), Quelle der Bibliotheksfolien; Übersicht in `skills/bi-ppt/reference/bibliothek.md` |
 | `vorlagen/BI_Vorlage_Handbuch.docx` | Word-Vorlage für Handbücher (`bippt wordvorlage`) |
 | `vorlagen/How-to slides.pptx` | Original des BI-Masters, Quelle für `bippt vorlage`; wird seit 2.13.0 mitinstalliert (1,4 MB) |
-| Repo `portolasas/Agents`, Ordner `bi-ppt` | Agent bi-ppt für den Microsoft 365 Copilot Agent Builder; sein Bauskript packt Generator, Vorlage und Marke aus diesem Plugin in Skill-Pakete |
+| Repo `portolasas/Agents`, Ordner `bi-ppt` | Agent bi-ppt für den Microsoft 365 Copilot Agent Builder; sein Bauskript packt Generator, Vorlage und Marke aus diesem Plugin in Skill-Pakete. Der gerenderte Weg gehört nicht dazu: Er braucht lokal Python, einen Browser und ffmpeg |
 
 Einstellungen je Rechner: `~/.bi-design/config.json` (`asset_root`, `vorlage`, `vertraulichkeit`, `marke`, `render_dir`).
 
@@ -102,5 +106,9 @@ Einstellungen je Rechner: `~/.bi-design/config.json` (`asset_root`, `vorlage`, `
 - Formen einer Folie immer über `formen.alle()` durchgehen (`tools/bippt/formen.py`): Fremde Decks enthalten Formen,
   bei denen python-pptx abbricht. Änderungen an bestehenden Folien gehören nach `tools/bippt/aendern.py`.
 - Neue Marke: Profil in `skills/bi-designer/marken/<profil>/` und eigene Vorlage (`bippt vorlage <deck> -o …`).
+- Gerendert: neue Bausteine in `tools/bippt/html/szenen.py` (`@szene`), CSS in `huelle/stil.css`, Tasten in
+  `huelle/ablauf.js` und `TASTEN` in `html/bauen.py`; danach `HUELLE_VERSION` erhöhen. Tests in
+  `tests/bidesign/test_html.py`; die Teile mit Browser oder ffmpeg laufen nur, wenn sie da sind (sonst übersprungen).
+  Ablauf und Regeln: `skills/bi-ppt/reference/gerendert.md` › Erweitern.
 - Das Plugin ist das ganze Repo: Was eingecheckt ist, landet auf jedem Rechner, der bi-design installiert.
 - Keine Projekt- oder Personendaten und keine Schriftdateien ins Repo. Referenz-Präsentationen und Chats zum Anlernen liegen lokal außerhalb von Git.

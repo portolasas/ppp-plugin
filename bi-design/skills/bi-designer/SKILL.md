@@ -71,5 +71,9 @@ project (`design/assets/`), never whole icon sets; font files never into shared/
   `BISize`), click prototypes, Power BI theme. Project decisions on design go into the project (theme section of
   `components/power-apps/README.md`).
 - **PowerPoint:** skill and agent `bi-ppt` of this plugin build decks with the generator bippt from a spec.
+- **Rendered presentations (HTML):** `bippt html` builds a talk as one `index.html` from a fixed shell in this plugin
+  (`tools/bippt/html/`). Its CSS variables come from `tokens.json` (no tints), font and logo from `asset_root`, embedded
+  at build time; accent green only on Dark Green or as a fill behind dark green text, as everywhere. See
+  `skills/bi-ppt/reference/gerendert.md`.
 - **Installation:** plugin bi-design from the marketplace of ppp (`portolasas/ppp-plugin`, Claude Code `bi-design@ppp`), in VS Code and Claude Code.
   Copies in `~/.copilot` or `~/.claude` from earlier installations hide it (`bippt aufraeumen`).

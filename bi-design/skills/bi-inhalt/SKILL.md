@@ -1,6 +1,6 @@
 ---
 name: bi-inhalt
-description: Inhalt einer Präsentation im Dialog erarbeiten, bevor gebaut wird – Ziel, Kernbotschaft, Storyline, Inhalt und Bildform je Folie; Ergebnis ist ein abgenommenes Briefing für den Skill bi-ppt. Verwenden, wenn jemand eine Präsentation vorbereiten, den Inhalt ausarbeiten oder eine Storyline entwickeln will, und bei einer neuen Präsentation ohne fertigen Inhalt.
+description: Inhalt einer Präsentation im Dialog erarbeiten, bevor gebaut wird – Ziel, Kernbotschaft, Storyline, Inhalt und Bildform je Folie; Ergebnis ist ein abgenommenes Briefing für den Skill bi-ppt. Für gerenderte Präsentationen (HTML mit Szenen, Klickschritten und Clips) ein ausführlicher Dialog mit Drehbuch, Tonspur und Aufnahme-Drehbuch. Verwenden, wenn jemand eine Präsentation vorbereiten, den Inhalt ausarbeiten oder eine Storyline entwickeln will, und bei einer neuen Präsentation ohne fertigen Inhalt.
 ---
 
 # BI-Inhalt – erst der Inhalt, dann die Folien
@@ -13,6 +13,16 @@ Jede Nachricht beginnt mit dem Stand („Schritt 2 von 5: Kernbotschaft“), pas
 höchstens drei konkreten Fragen, je mit deiner Empfehlung. Inhalte stammen aus Quellen oder Antworten des Nutzers; was
 fehlt, steht als **[offen]** im Text. „Weiter“ heißt: Empfehlung annehmen. „Bau jetzt“ heißt: direkt zu Schritt 5, offene
 Punkte bleiben genannt.
+
+## 0. Weg
+Bei einer neuen Präsentation zuerst die Karte „Wie soll die Präsentation entstehen?“ aus
+[../bi-ppt/reference/gerendert.md](../bi-ppt/reference/gerendert.md) › Wahl am Anfang zeigen, Empfehlung nach Anlass.
+- **Klassisch** (Standard): weiter mit Schritt 1 bis 5 unten.
+- **Gerendert:** Dialog nach [reference/gerendert.md](reference/gerendert.md): Rückfragen eine nach der anderen,
+  Ergebnis `DREHBUCH.md` und Spec statt Briefing; die Schritte unten gelten dort nicht.
+Hat der Nutzer den Weg schon genannt oder ist das Deck schon angelegt, nicht erneut fragen.
+Gibt es `reference/gerendert.md` neben dieser Datei nicht (Skill-Paket ohne den gerenderten Weg), entfällt
+Schritt 0: Es gibt nur den klassischen Weg.
 
 ## 1. Auftrag
 Quellen lesen (angehängte Dateien; Mails, Teams und OneDrive, wenn der Nutzer sie nennt). Dann fragen, was nicht in ihnen
