@@ -2,6 +2,9 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.2 (2026-12-04)
+- bi-design: `bippt html pruefen` und `pptx` warten auf Szenen, die sich nach Zeit abspielen, bis zu ihrem Ende (statt höchstens 5 s)
+
 ## 0.34.1 (2026-12-04)
 - bi-design: Hülle 1.0.1; gedämpfte Elemente mit Auftritt behalten ihre Deckkraft (kommende Kapitel im Fahrplan, Autor, Kontakt, Quelle auf Dunkel)
 

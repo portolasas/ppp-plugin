@@ -19,10 +19,14 @@ from . import werkzeuge
 
 B, H = 1920, 1080
 
+# Endliche Animationen bis zu ihrem Ende abwarten, auch Szenen, die sich nach Zeit abspielen (etwa 20 s); die Grenze
+# sichert nur gegen Hänger. Endlose Animationen (iterations Infinity) und angehaltene zählen nicht.
+WARTEN_GRENZE_MS = 60000
+
 WARTEN_JS = r"""
-async () => {
+async (grenze) => {
   await document.fonts.ready;
-  const ende = Date.now() + 5000;
+  const ende = Date.now() + grenze;
   for (;;) {
     const laufend = document.getAnimations().filter(a => {
       const t = a.effect && a.effect.getComputedTiming();
@@ -132,7 +136,7 @@ class Seite:
         self.anhang = [m for m in self.meta if m["rolle"] == "anhang"]
 
     def warten(self, extra=0):
-        self.pg.evaluate(WARTEN_JS)
+        self.pg.evaluate(WARTEN_JS, WARTEN_GRENZE_MS)
         if extra:
             self.pg.wait_for_timeout(extra)
 

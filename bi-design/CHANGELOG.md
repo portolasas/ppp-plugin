@@ -4,6 +4,12 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.34.2 – 2026-12-04
+- **pruefen und pptx warten auf lange Abläufe:** Beide nehmen jede Szene im Endzustand auf und warten dafür auf
+  laufende Animationen, bisher höchstens 5 s. Eine Szene, die sich nach Zeit abspielt (z. B. ein Vergleich, der etwa
+  20 s läuft), landete deshalb unfertig in Kontaktbogen und statischer PowerPoint. Jetzt warten sie, bis jede
+  endliche Animation zu Ende ist; 60 s nur als Sicherung. Endlose Animationen zählen weiter nicht.
+
 ## 0.34.1 – 2026-12-04
 - **Hülle 1.0.1:** Gedämpfte Elemente mit Auftritt behalten ihre Deckkraft. Der Auftritt (`.rein`) endete auf voller
   Deckkraft und überschrieb so die Dämpfung: Im Fahrplan der Kapitelfolie standen kommende Kapitel nicht gedämpft da,

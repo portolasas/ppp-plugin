@@ -133,7 +133,10 @@ und Nummer („5 / 12“, im Anhang „A2 / 4“), Fortschrittslinie.
   Skript- und Konsolenfehler, Inhalt außerhalb der Bühne, abgeschnittener Text, Inhalt in der Fußzeile, Titel mit mehr als
   zwei Zeilen, Bilder, die nicht laden, fehlende Clips. Platzhalter sind Hinweise. `ERGEBNIS: OK` oder `n BEFUNDE`.
   Den Kontaktbogen trotzdem ansehen: Leere Flächen, Gewichtung und Lesbarkeit misst kein Werkzeug.
-- **pptx** legt je Szene ein Bild auf die Folie und darüber jede Textzeile unsichtbar (markierbar, durchsuchbar).
+  Endzustand heißt: Es wartet, bis jede endliche Animation zu Ende ist, auch bei Szenen, die sich nach Zeit abspielen
+  (60 s nur als Sicherung); endlose Animationen zählen nicht.
+- **pptx** nimmt die Szenen genauso auf und legt je Szene ein Bild auf die Folie und darüber jede Textzeile unsichtbar
+  (markierbar, durchsuchbar).
   Zoom-Szenen werden zwei Folien; Clips liegen eingebettet und starten beim Betreten, das Standbild liegt für Druck obenauf.
 - **clips** schneidet nach `clips/schnitt.json` (`quelle`, `ausschnitt`, `von`, `bis`, `schneiden`, `abschnitte`, `tempo`,
   `ruhe`, `standbild`; `bippt html clips -h`): Full HD, H.264, Ruhephasen ab 6 s auf 2 s gekürzt, gekürzte Wartezeiten ab
