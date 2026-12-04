@@ -368,7 +368,7 @@ def quick_home() -> Path:
 
 def write_settings(language: str | None, guidance: str | None, sessions: str | None = None,
                    backup: str | None = None, publisher: dict | None = None, team: str | None = None,
-                   person: str | None = None, quick_home: str | None = None) -> dict:
+                   person: str | None = None, quick_home: str | None = None, report_to: str | None = None) -> dict:
     current = read_settings() or {}
     if language:
         current["language"] = language
@@ -406,6 +406,9 @@ def write_settings(language: str | None, guidance: str | None, sessions: str | N
         folder = Path(quick_home).expanduser().resolve()
         folder.mkdir(parents=True, exist_ok=True)
         current["quickHome"] = str(folder)
+    if report_to:  # the maintainer's address for ppp feedback, from a card (user, 2026-12-04): not in the public plugin
+        from .feedback import check_address
+        current["reportTo"] = check_address(report_to)
     missing = [k for k in ("language", "guidance") if k not in current]
     if missing:
         raise ToolError("missing: " + ", ".join(f"--{k}" for k in missing))

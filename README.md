@@ -6,7 +6,7 @@ This repository is a marketplace with three plugins. You choose which ones you i
 
 | Plugin | What it is | Needed |
 |---|---|---|
-| **ppp** | the agent `ppp`, 17 skills, the command line `ppp` and its hooks | yes |
+| **ppp** | the agent `ppp`, 18 skills, the command line `ppp` and its hooks | yes |
 | **bi-design** | the corporate design of Boehringer Ingelheim for agents: skill `bi-designer`, agent `bi-ppt` and generator `bippt` for PowerPoint | optional |
 | **bi-deneb** | Deneb visuals for Power BI in the brand design: skill and agent `bi-deneb`, generator `bideneb` | optional |
 
@@ -19,13 +19,14 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
 
 ## What you get with ppp
 - **Agent `ppp`** with the core rules: questions as cards with a recommendation first, no silent assumptions, evidence before claims, a commit after each confirmed step, stopping points with a model recommendation.
-- **17 skills**, loaded when a task needs them:
+- **18 skills**, loaded when a task needs them:
   - phases: `intake`, `clarify` (clarification and planning), `prototype`, `package`, `diagnose`, `docs`, `golive`;
   - platform knowledge, each statement marked observed, documented, open or version-dependent: `power-automate`, `power-apps`, `sharepoint`, `power-bi`, `copilot-studio`, `office-scripts`;
   - `app-walk`: walks through your running app in Edge with automated clicks, reviews layout and usability from measurements and pictures, checks expected values and load times, reproduces errors, compares with the last run, and builds the illustrated Word handbook from its Markdown text, and training videos;
   - `quick`: quick mode for one change to an existing flow, app or report without the project structure: a quick folder with `CHANGE.md` as the only document, the same checks and cards, at the end a one-off, a private GitHub repository or a project;
   - `audit`: an independent audit of the plan or of a risky package proposal by a read-only subagent never weaker than the chat's model, offered on the confirmation card;
-  - `setup`: checks what ppp needs on this computer (Python, git, pac, the TypeScript of VS Code for Office Scripts, Playwright with Edge and ffmpeg, python-docx, Word, the packages of bi-design) and, after your yes, installs the missing Python packages (`ppp setup --check`, `ppp setup --install`).
+  - `setup`: checks what ppp needs on this computer (Python, git, pac, the TypeScript of VS Code for Office Scripts, Playwright with Edge and ffmpeg, python-docx, Word, the packages of bi-design) and, after your yes, installs the missing Python packages (`ppp setup --check`, `ppp setup --install`);
+  - `feedback`: report a problem with ppp (`/ppp:feedback`): in a window of its own you consent, pick the chats and get a ZIP and a mail draft to the maintainer; you send it.
 - **Command line `ppp`** (Python standard library only; `ppp --help` lists every command with its options):
 
   | Task | Commands |
@@ -38,7 +39,7 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
   | Storage | `storage`, `backup`, `restore` |
   | Across projects | `projects` (register of this computer), `catalog` (building blocks that proved themselves), `projects --share` (shared team folder) |
   | Documents | `walk` (app walk in Edge), `guide` (Word handbook, quick guide, exercise sheet, training deck) |
-  | Computer | `setup`, `settings`, `usage`, `sessions` |
+  | Computer | `setup`, `settings`, `usage`, `sessions`, `feedback` (report a problem with ppp) |
 
 - **Hooks** for session start, turn end and compaction; they run only in ppp projects and never block. One more refuses a direct call of `pac` in a connected project, so that the tenant is reached through `ppp` and its checks only.
 
@@ -168,7 +169,7 @@ inputs/, docs/, ...   material as handed over; handbook and training; created wh
 - `ppp projects --share` shares a project with a team folder you set (`ppp settings --team <folder> --person <name>`): who works on it and what proved itself; a local project then backs up there.
 
 ## Data
-ppp keeps everything in your project folder and its git repository. Exports can contain personal data and tenant details; keep project repositories private, or choose the local folder, which stores no project data on GitHub. Backups of a local project go only to `ppp-sicherungen` beside the project, or to a folder you set (`ppp settings --backup <folder>`). In Power BI projects the agent reads metadata only: no row data, no exports of data, no `.pbi/cache.abf`. Session logs leave the computer only when you ask for an upload, only to the repository you name (`ppp settings --sessions <clone>`), and only for projects on GitHub; keep it private.
+ppp keeps everything in your project folder and its git repository. Exports can contain personal data and tenant details; keep project repositories private, or choose the local folder, which stores no project data on GitHub. Backups of a local project go only to `ppp-sicherungen` beside the project, or to a folder you set (`ppp settings --backup <folder>`). In Power BI projects the agent reads metadata only: no row data, no exports of data, no `.pbi/cache.abf`. Session logs leave the computer only when you ask: as an upload, only to the repository you name (`ppp settings --sessions <clone>`) and only for projects on GitHub (keep it private); or with `ppp feedback`, as a ZIP of the chats you pick after your consent, in a mail you send yourself.
 
 The plugins hold no tenant, personal or customer data. bi-design and bi-deneb contain brand material of Boehringer Ingelheim (colours, the PowerPoint and Word templates with their embedded fonts, the slide library); it is not under the licences named in THIRD_PARTY.md.
 

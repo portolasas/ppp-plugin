@@ -715,7 +715,8 @@ def cmd_settings(a) -> int:
             raise ToolError(f"The Publisher {found['uniqueName']} in {a.publisher_from} has no CustomizationOptionValuePrefix "
                             "that is a number.")
         given = {**found, "displayName": found["displayName"] or found["uniqueName"]}
-    if not (a.language or a.guidance or a.sessions or a.backup or given or a.team or a.person or a.quick_home):
+    if not (a.language or a.guidance or a.sessions or a.backup or given or a.team or a.person or a.quick_home
+            or a.report_to):
         current = agent.read_settings()
         print(f"{agent.SETTINGS}: {current}" if current else f"{agent.SETTINGS} is missing. "
               "Set it with --language <code> --guidance beginner|standard|experienced.")
@@ -726,8 +727,9 @@ def cmd_settings(a) -> int:
                   "--publisher-prefix <prefix> --publisher-option-prefix <10000-99999> [--publisher-display <text>], or take it "
                   "from an unpacked solution with --publisher-from <folder or Other/Solution.xml>.")
         return 0
-    print(f"Saved {agent.SETTINGS}: "
-          f"{agent.write_settings(a.language, a.guidance, a.sessions, a.backup, given or None, a.team, a.person, a.quick_home)}")
+    saved = agent.write_settings(a.language, a.guidance, a.sessions, a.backup, given or None, a.team, a.person,
+                                 a.quick_home, a.report_to)
+    print(f"Saved {agent.SETTINGS}: {saved}")
     return 0
 
 
@@ -1098,6 +1100,38 @@ def cmd_sessions(a) -> int:
     return 0
 
 
+def cmd_feedback(a) -> int:
+    from . import agent, feedback
+    address = a.to or (agent.read_settings() or {}).get("reportTo") or ""
+    if not address:
+        raise ToolError("No address for ppp feedback. Ask the user on one card for the address of the maintainer on the "
+                        "PPP Hub page (a field, nothing else), then ppp settings --report-to <address> and ppp feedback "
+                        "again.")
+    address = feedback.check_address(address)
+    home = Path(a.home).expanduser() if a.home else None
+    out = Path(a.out).expanduser() if a.out else None
+    if not a.here:
+        extra = [*(["--home", str(home)] if home else []), *(["--out", str(out)] if out else []),
+                 *(["--no-mail"] if a.no_mail else []), *(["--outlook", a.outlook] if a.outlook else []),
+                 *(["--part-mb", f"{a.part_mb:g}"] if a.part_mb != feedback.PART_MB else [])]
+        print("\n".join(feedback.launch(address, extra)))
+        return 0
+    try:
+        return feedback.dialog(address, home, out, mail=not a.no_mail, outlook=a.outlook, part_mb=a.part_mb)
+    except Exception:                       # in the window: show what failed before it closes
+        if not a.pause:
+            raise
+        import traceback
+        traceback.print_exc()
+        return 1
+    finally:
+        if a.pause:
+            try:
+                input("\nEnter schließt dieses Fenster. ")
+            except EOFError:
+                pass
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ppp", description="ppp tools for Power Platform solutions.", epilog=EPILOG)
     p.add_argument("--version", action="version", version=f"ppp {VERSION}")
@@ -1465,6 +1499,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--person", default="", help="your name in the team folder: it names your file and your backups there")
     c.add_argument("--quick-home", default="", help="folder for the quick folders of mode quick, OneDrive included "
                                                     "(default ~/ppp/schnell); created when missing")
+    c.add_argument("--report-to", default="", help="mail address of the maintainer for ppp feedback, from the PPP Hub page")
     c.add_argument("--publisher-name", default=None, help="unique name of the Publisher: letters, digits and underscores, no digit "
                                                           "first, at most 256 characters")
     c.add_argument("--publisher-display", default=None, help="display name of the Publisher (default: the unique name)")
@@ -1544,6 +1579,30 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--dry-run", action="store_true", help="only list the sessions, copy and push nothing")
     c.add_argument("--home", default="", help="home folder with .copilot (default: the user's)")
     c.set_defaults(func=cmd_sessions)
+
+    c = sub.add_parser("feedback", help="Report a problem with ppp: the user sends chosen Copilot chats to the maintainer "
+                                        "of ppp, with consent, as a ZIP and a mail draft.",
+                       description="The reporting path for problems with ppp (skill feedback). On Windows it opens a "
+                                   "console window of its own and returns at once; there the user gives consent, picks "
+                                   "the chats (chats with ppp first, other topics only when named) and confirms; then the "
+                                   "ZIP goes into Downloads (split above 11 MB) and a mail draft to the maintainer opens "
+                                   "with an Explorer window to drag the ZIP in. The user sends the mail. Run it when the user "
+                                   "wants to report a problem with ppp or send chats to its maintainer; read no chat and no "
+                                   "ZIP, and put nothing of the dialog on cards. The address is reportTo in the settings: "
+                                   "without it the command says to ask on one card and save it with ppp settings "
+                                   "--report-to <address>. Elsewhere than Windows it names the line the user runs in a "
+                                   "terminal.",
+                       epilog=EPILOG)
+    c.add_argument("--to", default="", help="address for this call (default: reportTo from the settings)")
+    c.add_argument("--here", action="store_true", help="run the dialog in this console instead of opening a window")
+    c.add_argument("--home", default="", help="home folder with .copilot and AppData/Roaming (default: the user's)")
+    c.add_argument("--out", default="", help="folder for the ZIP (default: Downloads)")
+    c.add_argument("--no-mail", action="store_true", help="only the ZIP: no mail and no Explorer window")
+    c.add_argument("--outlook", default="", choices=("", "neu", "klassisch"),
+                   help="which Outlook opens the mail (default: detected, else asked)")
+    c.add_argument("--part-mb", type=float, default=11.0, help="largest ZIP file in MB before it is split (default: 11)")
+    c.add_argument("--pause", action="store_true", help=argparse.SUPPRESS)  # the window waits for Enter at the end
+    c.set_defaults(func=cmd_feedback)
 
     c = command("walk", cmd_walk, "Run a walk file through the running app in Edge: clicks, pictures, measured layout findings, console and HTTP errors. Needs the package playwright.", False)
     c.add_argument("file", help="walk file (JSON), usually in docs/handbook/walks/ or tests/walks/")

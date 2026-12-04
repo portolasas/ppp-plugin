@@ -2,6 +2,10 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.32.0 (2026-12-04)
+- Neuer Befehl ppp feedback und Skill feedback (/ppp:feedback): meldet ein Problem mit ppp an den Betreuer. Unter Windows oeffnet sich ein eigenes Konsolenfenster mit Einwilligung, Liste und Auswahl der Chats; heraus kommen eine ZIP (bis 11 MB je Teil) und ein Mailentwurf. Ersetzt tools/sitzungen-exportieren.ps1, die am Firmenrechner nicht einfach laeuft.
+- ppp settings --report-to <Adresse> speichert die Adresse des Betreuers; fehlt sie, fragt der Agent sie einmal auf einer Karte ab.
+
 ## 0.31.2 (2026-12-03)
 - Gerüst-Karte (Skill package Schritt 2, Setup-Flow): ein neuer Cloud-Flow entsteht über Power Automate › Erstellen und wird danach mit Add existing › Automation › Cloud flow › Outside Dataverse (deutsch: Vorhandene hinzufügen › Automatisierung › Cloud-Flow › Außerhalb von Dataverse) in die Lösung aufgenommen; die Karte sagt, warum nicht über Neu in der Lösung: dort öffnet der alte Designer, und die Bearbeitung ist unzuverlässig (Aufnahmen mit einem Testprojekt)
 - Jede Karte mit einer SharePoint-Aktion, deren Websiteadresse eine Umgebungsvariable ist, nennt in einer Zeile den Umweg: lässt sich die Variable nicht auswählen, zuerst die Adresse direkt eintragen, speichern, dann die Variable wählen
