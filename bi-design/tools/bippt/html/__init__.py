@@ -18,4 +18,4 @@ Aufbau
   huelle/        stil.css, ablauf.js, seite.html; deck/ mit den Vorlagen für `bippt html neu`
 """
 
-HUELLE_VERSION = "1.0.0"
+HUELLE_VERSION = "1.0.1"

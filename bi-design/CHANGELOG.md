@@ -4,6 +4,11 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.34.1 – 2026-12-04
+- **Hülle 1.0.1:** Gedämpfte Elemente mit Auftritt behalten ihre Deckkraft. Der Auftritt (`.rein`) endete auf voller
+  Deckkraft und überschrieb so die Dämpfung: Im Fahrplan der Kapitelfolie standen kommende Kapitel nicht gedämpft da,
+  ebenso Autor (Titel), Kontakt (Schluss) und Quelle auf dunklen Folien. Der Auftritt endet jetzt auf `--o`.
+
 ## 0.34.0 – 2026-12-04
 - **Gerendert (neu):** zweiter Weg neben PowerPoint. `bippt html` baut einen Vortrag als eine `index.html` mit Szenen,
   Klickschritten, Zoom und Vollbild-Clips (offline über `file://`), dazu eine statische PowerPoint zum Verteilen.

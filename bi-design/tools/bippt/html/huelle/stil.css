@@ -56,13 +56,15 @@ code.cd{font:500 .88em var(--code);background:var(--wg);color:var(--dg);padding:
 .eyebrow::before{content:"";flex:none;width:24px;height:4px;border-radius:2px;background:currentColor}
 .sz[data-ton="dunkel"] .eyebrow::before{background:var(--ag)}
 .quelle{flex:none;margin-top:-14px;font-size:13px;color:var(--g7)}
-.sz[data-ton="dunkel"] .quelle{color:var(--wh);opacity:.75}
+.sz[data-ton="dunkel"] .quelle{color:var(--wh);opacity:.75;--o:.75}
 p{text-wrap:pretty}
 
-/* Auftritt beim Betreten; Klickschritte */
+/* Auftritt beim Betreten; Klickschritte. Der Auftritt endet auf der Deckkraft --o (Standard 1): Ein gedämpftes Element
+   mit .rein setzt --o mit demselben Wert wie opacity, sonst stünde es nach dem Auftritt voll deckend da. */
+@property --o{syntax:"<number>";inherits:false;initial-value:1}
 .rein{opacity:0}
 .sz.aktiv .rein{animation:rein .8s var(--ease) both;animation-delay:calc(var(--i,0) * 110ms + 220ms)}
-@keyframes rein{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes rein{from{opacity:0;transform:translateY(20px)}to{opacity:var(--o,1);transform:none}}
 [data-s]{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .8s var(--ease)}
 [data-s].an{opacity:1;transform:none}
 ul.pk{list-style:none;margin:0;padding:0}
@@ -113,7 +115,7 @@ ul.pk.gross{font-size:24px}ul.pk.gross li{margin-bottom:.8em}
 .ti-text .eyebrow{margin-bottom:30px}
 .ti-h{margin:0 0 30px;font:700 80px/1.04 var(--head);letter-spacing:-1.6px;text-wrap:balance}
 .ti-sub{margin:0 0 14px;font:500 28px/1.35 var(--head);max-width:820px}
-.ti-autor{margin:34px 0 0;font-size:20px;opacity:.85}
+.ti-autor{margin:34px 0 0;font-size:20px;opacity:.85;--o:.85}
 .ti-icon{position:absolute;left:1110px;top:270px;width:340px;height:340px;display:grid;place-items:center}
 .ti-bild{position:absolute;left:1070px;top:220px;width:420px;height:420px;display:grid;place-items:center}
 .ti-bild img{max-width:100%;max-height:100%}
@@ -141,10 +143,10 @@ ul.pk.gross{font-size:24px}ul.pk.gross li{margin-bottom:.8em}
 .kp-h{margin:0;font:700 66px/1.06 var(--head);letter-spacing:-1.2px;text-wrap:balance}
 .kp-sub{margin:24px 0 0;font:500 26px/1.35 var(--head);max-width:760px}
 .kp-plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px}
-.kp-k{display:flex;align-items:center;gap:18px;font:500 22px/1.25 var(--head);opacity:.55}
+.kp-k{display:flex;align-items:center;gap:18px;font:500 22px/1.25 var(--head);opacity:.55;--o:.55}
 .kp-k i{flex:none;width:22px;height:4px;border-radius:2px;background:currentColor;transition:width .8s var(--ease)}
-.kp-k.fertig{opacity:.85}
-.kp-k.jetzt{opacity:1;font-weight:700}
+.kp-k.fertig{opacity:.85;--o:.85}
+.kp-k.jetzt{opacity:1;--o:1;font-weight:700}
 .kp-k.jetzt i{width:46px;background:var(--ag)}
 
 /* ---------- karten (auch in folie) */
@@ -222,7 +224,7 @@ ul.pk.gross{font-size:24px}ul.pk.gross li{margin-bottom:.8em}
 .sl-p li{display:grid;grid-template-columns:54px 1fr;gap:18px;align-items:start;padding:20px 24px;background:var(--wh);color:var(--dg);
  font:400 22px/1.35 var(--text)}
 .sl-p li b{width:40px;height:40px;border-radius:50%;background:var(--dg);color:var(--ag);font:700 19px/40px var(--head);text-align:center}
-.sl-kontakt{position:absolute;left:110px;bottom:92px;font-size:18px;opacity:.9}
+.sl-kontakt{position:absolute;left:110px;bottom:92px;font-size:18px;opacity:.9;--o:.9}
 
 /* ---------- folie (Anhang) */
 .fo{flex:1;min-height:0;display:flex;flex-direction:column;gap:24px}

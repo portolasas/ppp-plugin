@@ -2,6 +2,9 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.1 (2026-12-04)
+- bi-design: Hülle 1.0.1; gedämpfte Elemente mit Auftritt behalten ihre Deckkraft (kommende Kapitel im Fahrplan, Autor, Kontakt, Quelle auf Dunkel)
+
 ## 0.34.0 (2026-12-04)
 - bi-design: gerenderter Weg neben PowerPoint (bippt html): Vortrag als eine index.html mit Szenen, Klickschritten, Zoom und Vollbild-Clips, offline über file://, dazu eine statische PowerPoint zum Verteilen; feste Hülle 1.0.0 in tools/bippt/html/ mit 10 Bausteinen, eigene Szenen eines Decks über @szene
 - bi-design: Wahl Klassisch oder Gerendert am Anfang jeder neuen Präsentation (bi-ppt Modus G, bi-inhalt Schritt 0); bi-inhalt mit ausführlichem Dialog, Drehbuch, Aufnahme-Drehbuch und Feedbackrunden für den gerenderten Weg

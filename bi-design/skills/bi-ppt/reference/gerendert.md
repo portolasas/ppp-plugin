@@ -114,6 +114,8 @@ Ohne Clip zeigt die Station „Aufnahme folgt“; ein Platzhalter-Clip oder ein 
   Betreten gestaffelt.
 - Zwei Easings (`--ease` für Auftritte, `--weich` für Linien und Zoom), Wege bis 22 px, Auftritte 0,6 bis 0,8 s, Zoom
   0,95 s. Animiert wird nur über `opacity` und `transform`. Bei reduzierter Bewegung (Systemeinstellung) fast keine.
+- Der Auftritt (`.rein`) endet auf der Deckkraft `--o` (Standard 1). Ein gedämpftes Element mit Auftritt setzt deshalb
+  neben `opacity` auch `--o` mit demselben Wert (z. B. `.kp-k{opacity:.55;--o:.55}`), sonst steht es danach voll da.
 - Ein Clip startet bei jedem Betreten frisch (`load()` und `play()`); R lädt ihn neu, P hält an, − und + ändern das Tempo.
 - Gestaltung nur aus den Tokens von bi-designer: flächige Markenfarben, keine Abstufungen, keine Verläufe oder
   Schatten; Akzentgrün nur auf Dark Green oder als Fläche hinter dunkelgrünem Text.
@@ -174,6 +176,7 @@ def sz_vorher_nachher(f, ctx):
 
 - Rückgabe `(ton, html, schritte)`; Klickschritte über `S(n)` (`data-s="n"`), Zoom über `zoom(f, n)`.
 - CSS-Klassen mit eigenem Präfix, Farben nur über die Variablen der Hülle (`--dg`, `--ag`, `--lg`, `--wg`, `--g7` …).
+  Gedämpft und mit `.rein`: `opacity` und `--o` gleich setzen (§6).
 - Eigene Szenen gelten nur für ihr Deck. Überschreibt eine den Namen eines Bausteins, warnt bauen.
 - Beispiel: `skills/bi-ppt/beispiele/gerendert/szenen/vorher_nachher.py`.
 
