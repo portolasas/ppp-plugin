@@ -60,7 +60,8 @@ direkt bauen?“. **Mit Briefing** (`<Name>_Inhalt.md` aus bi-inhalt) ist der In
    dann sie lesen. Formen, die python-pptx nicht kennt (früherer Platzhalter ohne Geometrie, Freihand, SmartArt), meldet
    `analyse` bzw. `pruefen` als „Unbekannt“/HINWEIS – ihr Text wird gelesen, sonst werden sie übersprungen.
 2. Quellen nur über `bippt lesen <dateien…> -o <arbeitsordner>/_quellen.md` (VTT, DOCX, PPTX, PDF, XLSX) und
-   die Datei dann gezielt lesen. Eine **Vorlage**, die die Folien schon Folie für Folie beschreibt (z. B. von ppp), ist
+   die Datei dann gezielt lesen. In einem ppp-Projekt liest du ein Transkript über seine aufbereiteten Teile
+   `inputs/transcripts/<name>.prepared*.md` (Rollen statt Namen, `ppp transcript`), nicht roh. Eine **Vorlage**, die die Folien schon Folie für Folie beschreibt (z. B. von ppp), ist
    Hauptquelle und wird zur Folienbeschreibung: `"dokument": "<pfad>"` in der Spec; bippt hängt seinen Abschnitt an und
    lässt ihren Text stehen. Ein Dokument, das nur Stoff liefert (Handbuch, Konzept), ist Quelle wie jede andere.
 3. Ordner, die der Nutzer ausschließt (z. B. `Archiv/`), nie öffnen. Aktuellste Quelle hat Vorrang

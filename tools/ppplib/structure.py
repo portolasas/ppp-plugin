@@ -1092,6 +1092,17 @@ def _git_settings(root: Path, config: dict, modules: list[str], in_git: bool, re
                                              for n in ("cache.abf", "localSettings.json")):
             rep.error("S .gitignore needs the lines **/.pbi/cache.abf and **/.pbi/localSettings.json "
                       "(Power BI Desktop keeps the imported data and local settings there)")
+        # meeting transcripts name people: only their findings go into git (TRANSKRIPT TR-7); a warning, the user decides
+        talks = [t for t in tracked if t.lower().endswith(".vtt") or t.rsplit("/", 1)[-1] == "speakers.md"
+                 or re.search(r"\.prepared(-\d+)?\.md$", t)
+                 or (t.startswith("inputs/transcripts/") and not t.endswith(".findings.md"))]
+        if talks:
+            rep.warn(f"S transcripts in git ({len(talks)}), e.g. {talks[0]}: they name people. git rm --cached takes them "
+                     "out of the next commit; the history keeps them")
+        if (root / "inputs" / "transcripts").is_dir() and not gitutil.git(
+                root, "check-ignore", "--no-index", "inputs/transcripts/x.vtt", check=False).strip():
+            rep.warn("S .gitignore needs the lines inputs/transcripts/* and !inputs/transcripts/*.findings.md "
+                     "(transcripts name people; only the findings go into git)")
         if config:
             storage.check(root, config, rep)
     else:

@@ -4,6 +4,10 @@ Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröff
 diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
 Repo `portolasas/bi-design`.
 
+## 0.33.0 – 2026-12-04
+- `bi-ppt` liest ein Transkript in einem ppp-Projekt über seine aufbereiteten Teile
+  `inputs/transcripts/<name>.prepared*.md` (Rollen statt Namen, `ppp transcript`), nicht roh.
+
 ## 0.31.0 – 2026-12-03
 - Die Skills von ppp heißen ohne Präfix: `reference/power-apps-canvas.md` verweist auf den Skill `power-apps` statt
   `ppp-power-apps`.

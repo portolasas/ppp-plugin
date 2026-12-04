@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.33.0 (2026-12-04)
+- ppp transcript: Teams-Transkripte (.vtt, .docx, .txt) als nummerierte Zeilen mit Rollen statt Namen, in Teilen bis 18 KB
+- Referenz clarify/references/transcripts.md: ein allgemeiner lesender Subagent wertet das Transkript aus, ppp prueft Lesestand und Belege, fragt auf Karten und schreibt erst dann (Source je Aussage); Verweise in intake, clarify, package und quick
+- Vorlage .gitignore: inputs/transcripts/ ausser *.findings.md; ppp check warnt vor Transkripten in git
+
 ## 0.32.0 (2026-12-04)
 - Neuer Befehl ppp feedback und Skill feedback (/ppp:feedback): meldet ein Problem mit ppp an den Betreuer. Unter Windows oeffnet sich ein eigenes Konsolenfenster mit Einwilligung, Liste und Auswahl der Chats; heraus kommen eine ZIP (bis 11 MB je Teil) und ein Mailentwurf. Ersetzt tools/sitzungen-exportieren.ps1, die am Firmenrechner nicht einfach laeuft.
 - ppp settings --report-to <Adresse> speichert die Adresse des Betreuers; fehlt sie, fragt der Agent sie einmal auf einer Karte ab.

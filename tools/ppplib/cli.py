@@ -1013,6 +1013,39 @@ def cmd_mail(a) -> int:
     return 0
 
 
+def cmd_transcript(a) -> int:
+    from . import transcript
+    path = Path(a.file).resolve()
+    speakers = Path(a.speakers).resolve() if a.speakers else path.parent / transcript.SPEAKERS
+    folder = Path(a.out).resolve() if a.out else path.parent
+    try:
+        root = find_root(a.project or path.parent)
+    except ToolError:
+        root = None
+    repo = bool(root) and gitutil.is_repo(root)
+    notes = []
+    if repo:  # names of people: before anything is written, a project made before 0.33.0 gets the lines (TR-7)
+        ignore = root / ".gitignore"
+        text = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
+        if "inputs/transcripts/*" not in text.splitlines():
+            eol = "\r\n" if "\r\n" in text else "\n"
+            ignore.write_bytes((text + (eol if text and not text.endswith("\n") else "")
+                                + transcript.GITIGNORE.replace("\n", eol)).encode("utf-8"))
+            notes.append("Added to .gitignore: inputs/transcripts/* except *.findings.md (commit it with the next step)")
+    lines = transcript.prepare(path, speakers, a.part_size, folder)
+    if repo:
+        top = root.resolve()
+        loose = [gitutil.rel(root, p) for p in [path, speakers, *transcript.outputs(folder, path.stem)]
+                 if p.is_file() and p.resolve().is_relative_to(top)
+                 and not gitutil.git(root, "check-ignore", "--no-index", gitutil.rel(root, p), check=False).strip()]
+        if loose:
+            notes.append(f"WARN not ignored by git, and they name people: {', '.join(loose)}. Move the transcript and "
+                         "speakers.md into inputs/transcripts/ (mode quick: exchange/transcripts/), delete the prepared "
+                         "parts left here, and run again there; commit nothing before")
+    print("\n".join(notes + lines))
+    return 0
+
+
 def _schema_path(root: Path, given: str) -> Path:
     path = Path(given) if given else root / "components" / "sharepoint" / "schema.json"
     if not path.is_file():
@@ -1335,6 +1368,15 @@ def build_parser() -> argparse.ArgumentParser:
                                   "(text, else HTML as text) and attachments.", False)
     c.add_argument("file", help=".msg file, e.g. in exchange/ or inputs/")
     c.add_argument("--out", default="", help="folder for the attachments (equal names are numbered)")
+
+    c = command("transcript", cmd_transcript, "Prepare a Teams meeting transcript (.vtt, .docx, .txt) for reading: numbered "
+                                              "lines 'L<n> [h:mm:ss] Role: text', roles instead of names (speakers.md), "
+                                              "parts of at most 18 KB.", False)
+    c.add_argument("file", help="transcript, e.g. in inputs/transcripts/ (mode quick: exchange/transcripts/)")
+    c.add_argument("--speakers", default="", help="name = role list (default: speakers.md beside the file; an unknown "
+                                                  "speaker is added as Person <n>)")
+    c.add_argument("--part-size", type=int, default=18_000, help="bytes per part (default 18000)")
+    c.add_argument("--out", default="", help="folder for the prepared parts (default: beside the file)")
 
     c = command("run", cmd_run,"Run a project generator or test with the central building blocks (bausteine, pfx, versionen, wdl_sim, office_scripts).", False)
     c.add_argument("script", help="script path relative to the project")

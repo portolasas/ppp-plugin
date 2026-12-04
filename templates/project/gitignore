@@ -3,6 +3,9 @@ exchange/
 # Power BI Desktop: imported data and local settings of a PBIP (PLUGIN PL-22)
 **/.pbi/cache.abf
 **/.pbi/localSettings.json
+# meeting transcripts name people: only the findings go into git (TRANSKRIPT TR-7)
+inputs/transcripts/*
+!inputs/transcripts/*.findings.md
 __pycache__/
 .DS_Store
 # lock and system files of Office and Windows beside the user's material

@@ -1,6 +1,6 @@
 ---
 name: clarify
-description: Clarification of a ppp project's requirements in card rounds until nothing is assumed silently, then planning of the packages in ROADMAP.md; results in specs/, decisions/ and ROADMAP.md. Use after intake, when new material or a new requirement arrives, when a questionnaire for someone else is needed, when the specs are settled and the work has to be cut into packages, or when the plan changes.
+description: Clarification of a ppp project's requirements in card rounds until nothing is assumed silently, then planning of the packages in ROADMAP.md; results in specs/, decisions/ and ROADMAP.md. Use after intake, when new material (a meeting transcript too) or a new requirement arrives, when a questionnaire for someone else is needed, when the specs are settled and the work has to be cut into packages, or when the plan changes.
 metadata:
   origin: "mattpocock/skills@49dd158 skills/productivity/grilling, skills/productivity/to-questionnaire, skills/engineering/domain-modeling (decision criteria); MIT; adapted, see THIRD_PARTY.md"
 ---
@@ -15,12 +15,12 @@ Clarify until you and the user share one understanding of the solution. Map it a
 - **large**: current state, concept, specification with success criteria, no contradictions. If the project plan provides Six Sigma, follow its DMAIC phases and keep the documents in `docs/six-sigma/`.
 
 ## Rounds
-1. **Read the material.** Everything in `inputs/` and the exports. A presentation with a slide description beside it (`<name>.md`, section from `<!-- bippt:folienbeschreibung`) is read through that description, the PPTX only for what it does not say. A Power BI report is read as PBIP with `ppp pbi list`; for a `.pbix` a card asks the user to save it as PBIP (skill power-bi). Facts are your job: look them up in files and exports, never ask the user for something you can find. Set the row of each file you read to `evaluated` in `inputs/README.md`, adding a missing row; when material arrives later, read the rows that say `new`. Done when every row says `evaluated` and its facts are noted.
+1. **Read the material.** Everything in `inputs/` and the exports. A presentation with a slide description beside it (`<name>.md`, section from `<!-- bippt:folienbeschreibung`) is read through that description, the PPTX only for what it does not say. A Power BI report is read as PBIP with `ppp pbi list`; for a `.pbix` a card asks the user to save it as PBIP (skill power-bi). `inputs/transcripts/` only through [references/transcripts.md](references/transcripts.md): a subagent reads the prepared parts, never this chat the transcript, and `speakers.md` holds names. Facts are your job: look them up in files and exports, never ask the user for something you can find. Set the row of each file you read to `evaluated` in `inputs/README.md`, adding a missing row; when material arrives later, read the rows that say `new`. Done when every row says `evaluated` and its facts are noted.
 2. **Borrow what proved itself.** `ppp catalog --module <module>` for each module of the project lists the building blocks the user marked as proven in other projects; `ppp catalog --show <number>` prints one. A match becomes an option on the card of the decision it answers, named with its project. Without a match go on silently.
 3. **Ask the frontier.** The frontier is every decision whose prerequisites are settled. Ask the whole frontier in one turn, one card per question, the recommended answer first, worded so that accepting it settles the question. A question that depends on another open question waits for a later round.
 4. **Challenge.** Check each answer for contradictions with earlier answers, gaps and hidden assumptions, and advise with a recommendation. A requirement the user confirmed stays confirmed.
 5. **Write down at once.** Each settled capability goes into `specs/<capability>.md` (`ppp new spec "<capability>"`): requirements as SHALL, scenarios as WHEN/THEN with concrete values. The scenarios are the base for the critical tests later.
-6. **Repeat** with the new frontier. New material (a meeting, a transcript, an answer from a third party) goes to `inputs/` and starts a new round.
+6. **Repeat** with the new frontier. New material (a meeting, an answer from a third party) goes to `inputs/`, a transcript to `inputs/transcripts/`, and starts a new round.
 
 Done when the frontier is empty: every branch visited, every assumption confirmed on a card, every requirement in `specs/`.
 
