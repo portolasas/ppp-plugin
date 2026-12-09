@@ -1,10 +1,11 @@
 # Design of a report: brand theme, standard visuals, custom visuals
 
 Status per statement as in SKILL.md. Decided by the user on 16.11.2026 (PLUGIN PL-24, PL-25).
+What a page says to its reader, and in which order: [pages.md](pages.md).
 
 ## Brand design, always
 - Every report is built in the corporate design. The source is the skill **bi-designer** (plugin bi-design): its Power BI section in `reference/plattformen.md` and the ready theme `marken/<brand>/powerbi-theme.json`.
-- **bi-designer is not in your skill list** (Claude Code lists plugin skills with their plugin, here `bi-design:bi-designer`)**:** a card asks the user to install the plugin bi-design before a page is designed; it is an optional plugin of the marketplace of ppp, like bi-deneb (Claude Code: `/plugin install bi-design@ppp`). A neutral look is the user's decision on that card, recorded in the README; it is never the silent default.
+- **bi-designer is not in your skill list:** a card asks the user to install the plugin bi-design before a page is designed; it is an optional plugin of the marketplace of ppp, like bi-deneb (Claude Code: `/plugin install bi-design@ppp`). A neutral look is the user's decision on that card, recorded in the README; it is never the silent default.
 - **The theme comes into the report through Desktop:** a card with the path of the theme file, "View › Themes › Browse for themes", save. Desktop then stores the file under `<Name>.Report/StaticResources/RegisteredResources/` and names it in `report.json` as `themeCollection.customTheme` with an item in `resourcePackages` (read from a report Desktop saved, 11.2026). [B] Writing that registration by hand is untested [O]; use the card.
 - `ppp pbi check` reports a report without a custom theme as **R10**. It cannot tell whether the theme is the brand theme: compare the file under `RegisteredResources/` with the one of bi-designer when in doubt.
 - Colours, fonts and sizes come from the theme. A visual gets its own formatting only for what the theme cannot express (a status colour bound to a value, an emphasised series), and then with a colour of the theme (theme colour reference) or the hex value of a named token of bi-designer. Page layout, titles and the logo follow bi-designer.
@@ -21,7 +22,8 @@ A page is built from the standard visuals of Power BI, formatted by the theme. T
 
 | The reader should see | Standard visual |
 |---|---|
-| one figure, with or without a target | card, KPI, gauge |
+| one figure, with or without a target | card, KPI |
+| a value against its target | line and column chart with the target as a line, or a constant line (Analytics pane) [D] |
 | a ranking or a comparison of categories | clustered bar or column chart |
 | parts of a whole over categories | stacked or 100 % stacked bar or column chart |
 | a trend | line or area chart; line and column chart for two measures |

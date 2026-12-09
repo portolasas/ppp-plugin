@@ -517,7 +517,7 @@ def vscode_parts(run=subprocess.run) -> list[Part]:
         fine, detail = False, str(e)
     except Exception as e:  # noqa: BLE001 - a locked or changed database of VS Code must not break the check
         fine, detail = False, f"database of VS Code not readable ({e})"
-    out.append(Part("Model list of VS Code", "only the five models of ppp in the Agents view", fine, detail))
+    out.append(Part("Model list of VS Code", "only the four models of ppp in the Agents view", fine, detail))
     return out
 
 
@@ -535,7 +535,7 @@ def models_step() -> list[str]:
     log = agent.PPP_HOME / "models.log"
     how = vscode.start_waiter(agent.TOOL, log)
     return [f"Model list of VS Code: a helper writes it once every window of VS Code is closed ({how}; log {log}): "
-            "only GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 and GPT-6 Astra stay shown."]
+            "only GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5 stay shown."]
 
 
 def setup_vscode(run=subprocess.run) -> tuple[list[str], bool]:

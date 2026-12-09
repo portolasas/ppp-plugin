@@ -1581,7 +1581,7 @@ def build_parser() -> argparse.ArgumentParser:
                            "code --install-extension; the model list of the Agents view (--models). Backs each file up "
                            "first and keeps every other key")
     mode.add_argument("--models", action="store_true",
-                      help="show only GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 and GPT-6 Astra "
+                      help="show only GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5 "
                            "in the model list of VS Code and pin Sol and Opus: written into the database of VS Code "
                            "(backed up first) when VS Code is closed, else by a helper once every window is closed")
     c.add_argument("--wait", action="store_true", help=argparse.SUPPRESS)

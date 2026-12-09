@@ -2,6 +2,11 @@
 
 bi-deneb is released together with ppp and carries its version. This file lists the versions that changed bi-deneb.
 
+## 0.34.11 (2026-12-09)
+- Skill bi-deneb, step 3: in a ppp project the question "what should the reader see at a glance" comes from the
+  page's brief under Pages in the README of `components/power-bi/` (skill power-bi, "Design a page"); asked only
+  when the brief is missing.
+
 ## 0.27.4 (2026-11-17)
 From a project, 17.11.: on a dark green page the Deneb visual stayed white (the theme draws a white box behind a visual
 without its own background), and its phase colours were not colours of the brand: B1 was a warning, left open.

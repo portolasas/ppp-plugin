@@ -41,14 +41,16 @@ SETTINGS = {
 AGENTS = "agent-host-copilotcli"
 # Pinned and hidden models are kept per computer in the Agents view; the normal window copies them once from its
 # profile (chatModelPreferences.agentsWindowMigrated), so a profile hides them on a fresh computer only (17.11.).
-# Visible: GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5, Claude Haiku 5.5 and GPT-6 Astra as the second GPT model when
-# Sol is not available (user, 17.11.; GPT-6.2 Sol in place of GPT-6.1 Sol since 18.11.). Hidden: every other model the
-# Agents view offered on 17.11.2026, every Luna among them, since GPT-6 Luna misses the core rules, and GPT-6.1 Sol;
-# a model that comes later stays visible.
-VISIBLE = ["gpt-6.2-sol", "claude-opus-5.5", "claude-sonnet-5.5", "claude-haiku-5.5", "gpt-6-astra"]
+# Visible: GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5 and Claude Haiku 5.5 (user, 17.11.; GPT-6.2 Sol in place of
+# GPT-6.1 Sol since 18.11.). Hidden: every other model the Agents view offered on 17.11.2026, every Luna among them,
+# since GPT-6 Luna misses the core rules, GPT-6.1 Sol, and since 9.12. GPT-6 Astra and GPT-6.2 Astra, at about four
+# times the price of Sol per request in a colleague's sessions (A-9); a model that comes later stays visible until the
+# next ppp setup --models.
+VISIBLE = ["gpt-6.2-sol", "claude-opus-5.5", "claude-sonnet-5.5", "claude-haiku-5.5"]
 HIDDEN = ["auto", "hydrafusion", "hydrafusion-max", "claude-fable-5.2", "claude-fable-5.1", "claude-fable-5",
           "claude-sonnet-5", "claude-opus-4.8-fast", "claude-haiku-4.5", "gpt-6.1-sol", "gpt-6.1-terra",
-          "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-luna", "gpt-5.3-codex", "mai-code-1.1-flash",
+          "gpt-6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-6.2-astra", "gpt-5.6-sol", "gpt-5.6-luna", "gpt-5.3-codex",
+          "mai-code-1.1-flash",
           "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-3.8-flash", "grok-4.7", "grok-4.6", "kimi-k3"]
 GLOBAL_STATE = {
     f"chat.currentLanguageModel.panel.{AGENTS}": f"{AGENTS}:gpt-6.2-sol",
@@ -400,7 +402,7 @@ def model_list_state(db: Path | None = None) -> tuple[bool, str]:
     waiting = "" if _listed(models) else f"; {VISIBLE[0]} not listed yet, the former default stays shown"
     done = [m for m in wanted_hidden(models, hidden) if m in hidden]
     if missing and len(missing) >= len(done):
-        return False, f"{len(missing)} models outside the five of ppp still shown (ppp setup --vscode)"
+        return False, f"{len(missing)} models outside the four of ppp still shown (ppp setup --vscode)"
     if missing:  # most are hidden already: these came after the last ppp setup --models, the user may keep them (27.11.)
         new = sorted({model_name(m) for m in missing})
         return True, (f"shown: {', '.join(s for s in shown if s not in new)}{waiting}; new since the last ppp setup "
@@ -423,7 +425,7 @@ def vscode_running(run=subprocess.run) -> bool:
 
 
 def write_model_list(db: Path | None = None, running=None) -> list[str]:
-    """Hide every model outside the five of ppp and pin GPT-6.2 Sol and Claude Opus 5.5; back the database up first.
+    """Hide every model outside the four of ppp and pin GPT-6.2 Sol and Claude Opus 5.5; back the database up first.
     Raises RuntimeError while VS Code runs."""
     import sqlite3
     db = db or state_db()

@@ -34,7 +34,8 @@ standard visual that fell short.
 
 3. **Ask once, only what the model cannot tell you.** One bundled round with the question tool, your recommendation
    first:
-   - what the reader should see at a glance (the question the visual answers) – always;
+   - what the reader should see at a glance (the question the visual answers) – always; in a ppp project take it
+     from the page's brief under Pages in the README of `components/power-bi/` and ask only when it is missing;
    - the fields, where several fit; the reference (plan, target, previous period) for a comparison;
    - the page of the report, and whether a click should filter the other visuals;
    - for values with a meaning (a phase, a product) the brand token of each, unless the report already has them.

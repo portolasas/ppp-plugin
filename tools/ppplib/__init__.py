@@ -1,3 +1,3 @@
 """Tools of ppp: offline work on Power Platform solution exports, project structure, usage."""
 
-VERSION = "0.34.9"
+VERSION = "0.34.11"

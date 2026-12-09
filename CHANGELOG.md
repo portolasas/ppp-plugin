@@ -2,6 +2,15 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.11 (2026-12-09)
+- Skill power-bi: Ablauf „Design a page“ (Briefing vor den Visuals mit Wireframe, Zahlen, die sich selbst erklären, Variantenkarte bei einer Änderung des Aussehens) und neue Referenz pages.md mit den Lessons PBI-20261201-WIN-05, -06, -08, -12, Alt-Text und Tab-Reihenfolge
+- design.md: Tacho aus der Auswahl, ein Wert gegen sein Ziel als Linie; m-and-dax.md: von Hand gepflegte Nenner in eigener Tabelle (WIN-05), Metrics offen
+- README-Vorlage power-bi: Briefing unter Pages, Schwelle für wertende Farben unter Model; bi-deneb übernimmt die Leserfrage aus dem Briefing
+
+## 0.34.10 (2026-12-09)
+- ppp setup --models blendet GPT-6 Astra und GPT-6.2 Astra aus (je Anfrage etwa viermal so teuer wie Sol); sichtbar bleiben GPT-6.2 Sol, Claude Opus 5.5, Claude Sonnet 5.5 und Claude Haiku 5.5 (A-9)
+- README: Abschnitt „Before your first chat“ mit drei Sätzen zu Modell und 272K, Projekt oder Schnellmodus ohne Plan-Modus, neuem Chat mit Startprompt
+
 ## 0.34.9 (2026-12-09)
 - Kern: Computer Use nur, wenn der Nutzer es auf einer Karte gewählt hat, mit Ansage „Hände weg, bis ich melde“; was eine App zeigt, lieber per Screenshot des Nutzers
 - Kern: Kartentexte in einfachen Worten ohne Fachjargon; nach einer Zusammenfassung oder einem Update ppp nach Schritt 2 finden, nie aus der Zusammenfassung
