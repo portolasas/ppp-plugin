@@ -305,13 +305,55 @@ def update_way(plugin: Path = PLUGIN) -> str:
     return "update ppp as its README says (Updates)"
 
 
+COPILOT_PLUGINS = Path.home() / ".copilot" / "installed-plugins"
+
+
+def newer_copy(plugin: Path = PLUGIN) -> tuple[str, Path] | None:
+    """(version, folder) of another installed copy of ppp newer than this one, by its plugin.json. VS Code keeps each
+    copy in its own folder agentPlugins/<source>/<id>/, so an old copy can stay beside the new one; a colleague's agent
+    called ppp.py by a path from a summary of the chat and ran the old copy after the update (4.12.). Looks beside this
+    copy, one level further up and in ~/.copilot/installed-plugins."""
+    best = None
+    for root, pattern in ((plugin.parent, "*/plugin.json"), (plugin.parent.parent, "*/*/plugin.json"),
+                          (COPILOT_PLUGINS, "*/*/plugin.json")):
+        try:
+            manifests = list(root.glob(pattern))
+        except OSError:
+            continue
+        for manifest in manifests:
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            version = data.get("version") if isinstance(data, dict) else None
+            if (data.get("name") == "ppp" and isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version)
+                    and _semver(version) > _semver(best[0] if best else VERSION)
+                    and (manifest.parent / "tools" / "ppp.py").is_file()):
+                best = (version, manifest.parent)
+    return best
+
+
+def newer_copy_note(plugin: Path = PLUGIN) -> str | None:
+    found = newer_copy(plugin)
+    if not found:
+        return None
+    version, folder = found
+    return (f"ppp {VERSION} runs from an older copy; ppp {version} is installed: call {folder / 'tools' / 'ppp.py'} "
+            f"from now on (a path from a summary of the chat points to the old copy)")
+
+
 def update_copy(timeout: float = 5, latest=latest_release, plugin: Path = PLUGIN) -> str | None:
     """ppp check: a copy of the plugin from the marketplace (no clone) older than the newest release names the way to
     update it. Pilot 27.11.: the copy of the Copilot runtime stayed on 0.27.x, 'Update Plugins' found nothing, and only
     /plugin update ppp in the chat brought 0.28.4. Company computer 03.12.: for a copy VS Code manages, /plugin update
     ppp found no plugin, the circular arrow under Customizations > Plugins brought 0.31.0. Silent offline, in a clone
     (update_clone does that) and with PPP_NO_FETCH=1 (tests)."""
-    if os.environ.get("PPP_NO_FETCH") or (plugin.parent / ".git").exists() or not shutil.which("git"):
+    if (plugin.parent / ".git").exists():
+        return None
+    newer = newer_copy_note(plugin)     # no update is missing then, the old copy is called (colleague 4.12.)
+    if newer:
+        return "S " + newer
+    if os.environ.get("PPP_NO_FETCH") or not shutil.which("git"):
         return None
     newest = latest(timeout)
     if not newest or _semver(newest) <= _semver(VERSION):

@@ -2,6 +2,13 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.9 (2026-12-09)
+- Kern: Computer Use nur, wenn der Nutzer es auf einer Karte gewählt hat, mit Ansage „Hände weg, bis ich melde“; was eine App zeigt, lieber per Screenshot des Nutzers
+- Kern: Kartentexte in einfachen Worten ohne Fachjargon; nach einer Zusammenfassung oder einem Update ppp nach Schritt 2 finden, nie aus der Zusammenfassung
+- ppp check und ppp setup --check nennen eine neuere installierte Kopie, wenn eine ältere aufgerufen wurde (VS Code legt jede Kopie in einen eigenen Ordner)
+- Skill diagnose: Power-BI-Schleife (Skill power-bi laden; Belege mit Filterbereich, ppp pbi check, ppp pbi show, Seite des Service; Testabfrage auf der Körnung des Visuals, PBI-20261202-WIN-01), jeder sichtbare Zustand bleibt Hypothese, bis Schleife oder Definition ihn ausschließt; weitere Wünsche nach der grünen Schleife
+- value-tests.md: leeres Visual mit allen Kennzahlen des Visuals zählen, gegen die Gruppen mit Daten
+
 ## 0.34.8 (2026-12-09)
 - ppp pbi show NAME: ein Objekt des Modells mit DAX- oder M-Text, was es nutzt und wo es genutzt wird (Kennzahlen, Visuals über Feld oder Formatierung, Filter, Lesezeichen); eingebettete Zeilen nur als Länge (PLUGIN PL-22, Zusatz 9.12.)
 - ppp pbi check R7 prüft auch Bindungen in der Formatierung eines Visuals (objects, visualContainerObjects), nicht die Selektoren

@@ -243,6 +243,9 @@ def version_part(latest=None, plugin: Path | None = None) -> Part:
     plugin = plugin or agent.PLUGIN
     if (plugin.parent / ".git").exists():
         return Part(VERSION_NAME, "the newest release of ppp", True, f"{VERSION}, a clone: ppp check pulls it")
+    newer = agent.newer_copy_note(plugin)   # the update is there, an old copy is called (colleague 4.12.)
+    if newer:
+        return Part(VERSION_NAME, "the newest release of ppp", False, newer)
     if latest is None:
         latest = None if os.environ.get("PPP_NO_FETCH") or not shutil.which("git") else agent.latest_release
     newest = latest(5) if latest else None
