@@ -20,9 +20,15 @@ the window, never on cards. Elsewhere the command names the call for a terminal.
 5. Mail draft: the classic Outlook with outlook.exe /a for one ZIP, otherwise mailto with subject and text plus an
    Explorer window with the ZIP to drag in (the new Outlook takes no attachment from a program). The user sends.
 
-The address is `reportTo` in ~/.ppp/settings.json (`ppp settings --report-to`, asked on a card at the first call), not
-in the plugin: the release repository is public. Standard library only; python.exe runs under AppLocker where a .ps1
-does not (PLUGIN PL-27, hooks since 0.27.12).
+Since 0.34.6 (a colleague's sessions, 1.–8.12.: lessons without a project had no way to the maintainer, and with the
+monthly quota spent /ppp:feedback could not start at all) the window also takes the lessons that `ppp new lesson` kept
+outside a project in ~/.ppp/lessons/ (shown by ID and title, then moved to sent/) and a description of the user, both
+into notes/ of the ZIP; "0" sends them without chats. It runs without a model from a terminal (terminal_line), and it
+asks for the address itself when none is saved.
+
+The address is `reportTo` in ~/.ppp/settings.json (`ppp settings --report-to`, or asked in the window), not in the
+plugin: the release repository is public. Standard library only; python.exe runs under AppLocker where a .ps1 does not
+(PLUGIN PL-27, hooks since 0.27.12).
 """
 from __future__ import annotations
 
@@ -52,6 +58,41 @@ VSCODE_PATTERNS = ('"agentDisplayName":"ppp"', "ppp:ppp", "/ppp:", "ppp-plugin",
 CANCEL = "Abgebrochen. Es wurde nichts gesammelt und nichts verschickt."
 CANCEL_WORDS = ("x", "n", "nein", "abbrechen")
 CRLF = "\r\n"
+NOTES = "notes"          # in the ZIP: description.txt and lessons/<ID>.md
+EXCERPT = 300            # characters of the description in the mail; mailto and outlook.exe /m have limits
+
+
+def lessons_folder() -> Path:
+    from .agent import PPP_HOME
+    return PPP_HOME / "lessons"
+
+
+def pending_lessons(folder: Path) -> list[tuple[Path, str]]:
+    """The lessons ppp new lesson kept outside a project and not yet sent, with their titles."""
+    out = []
+    for f in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        m = re.search(r"^title:\s*(.+)$", text, re.M)
+        out.append((f, m.group(1).strip() if m else ""))
+    return out
+
+
+def terminal_line() -> str:
+    """The line that starts this window from a terminal, without a chat (when the monthly quota is spent): it reads the
+    tool call that the hooks and ppp setup keep current, so it survives an update of the plugin; -Encoding UTF8 for a
+    path with umlauts in Windows PowerShell 5.1 (review 9.12.)."""
+    from .agent import TOOL_CALL, tool_command
+    if not TOOL_CALL.is_file():
+        return f"{tool_command()} feedback --here"
+    usual = TOOL_CALL == Path.home() / ".ppp" / "tool-call.txt"
+    if os.name == "nt":
+        where = "$HOME\\.ppp\\tool-call.txt" if usual else str(TOOL_CALL)
+        return f'Invoke-Expression "$(Get-Content -Encoding UTF8 "{where}") feedback --here"'
+    where = "~/.ppp/tool-call.txt" if usual else f'"{TOOL_CALL}"'
+    return f'eval "$(cat {where}) feedback --here"'
 
 
 def check_address(address: str) -> str:
@@ -213,6 +254,10 @@ def count(n: int) -> str:
     return "1 Chat" if n == 1 else f"{n} Chats"
 
 
+def lessons_count(n: int) -> str:
+    return "1 Lesson" if n == 1 else f"{n} Lessons"
+
+
 def row(chat: Chat) -> str:
     title = chat.title if len(chat.title) <= 60 else chat.title[:57] + "..."
     folder = chat.folder if len(chat.folder) <= 20 else chat.folder[:17] + "..."
@@ -319,6 +364,9 @@ def units_of(stage: Path) -> list[Unit]:
                 files = sorted(f for f in d.rglob("*") if f.is_file())
                 out.append(Unit(f"{top}/{d.name}", [Entry(f.relative_to(stage).as_posix(), f, f.stat().st_size)
                                                     for f in files]))
+    notes = sorted(f for f in (stage / NOTES).rglob("*") if f.is_file()) if (stage / NOTES).is_dir() else []
+    if notes:  # the description and the lessons: one small unit, never apart (review 9.12.)
+        out.append(Unit(NOTES, [Entry(f.relative_to(stage).as_posix(), f, f.stat().st_size) for f in notes]))
     return out
 
 
@@ -489,8 +537,41 @@ def ascii_text(text: str) -> str:
 
 # ------------------------------------------------------------------ the dialog in the window
 def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, mail: bool = True, outlook: str = "",
-           part_mb: float = PART_MB, ask=input, say=print, now: datetime | None = None) -> int:
-    """The whole export in this console. Exit 0 done or cancelled by the user, 1 nothing found or no ZIP."""
+           part_mb: float = PART_MB, ask=input, say=print, now: datetime | None = None,
+           lessons: Path | None = None, save_address=None) -> int:
+    """The whole export in this console. Exit 0 done or cancelled by the user, 1 nothing found or no ZIP. lessons is
+    the folder of the lessons outside a project (default ~/.ppp/lessons); save_address keeps an address asked here."""
+    lessons = lessons if lessons is not None else lessons_folder()
+
+    def answer(prompt: str) -> str | None:
+        try:
+            return ask(prompt)
+        except EOFError:
+            return None
+
+    if not address:  # also without a chat: the window asks itself (review 9.12.), before anything is read
+        say("")
+        say("Die Adresse des Betreuers von ppp fehlt noch. Sie steht auf der Seite PPP Hub.")
+        for _ in range(5):
+            given = answer("Adresse (x = abbrechen): ")
+            if given is None or given.strip().lower() in CANCEL_WORDS:
+                say(CANCEL)
+                return 0
+            try:
+                address = check_address(given)
+                break
+            except ToolError:
+                say("Das ist keine Mail-Adresse. Bitte in der Form name@domain.")
+        else:
+            say(CANCEL)
+            return 0
+        if save_address is None:
+            from .agent import save_report_to as save_address
+        try:
+            save_address(address)
+            say("Gespeichert: Beim nächsten Mal fragt ppp nicht mehr danach.")
+        except (ToolError, OSError) as ex:
+            say(f"Nicht gespeichert ({ex}); die Adresse gilt für diesen Export.")
     address = check_address(address)
     name = maintainer()
     first = name.split()[0] if name else ""
@@ -502,12 +583,6 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
     now = now or datetime.now()
     stamp = f"{now:%Y-%m-%d_%H%M}"
 
-    def answer(prompt: str) -> str | None:
-        try:
-            return ask(prompt)
-        except EOFError:
-            return None
-
     say("")
     say("ppp: Export der Copilot-Chats")
     say("")
@@ -518,6 +593,8 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
                  "geantwortet hast, die Antworten der KI und alles, was sie dabei",
                  "gelesen oder ausgeführt hat (Dateiinhalte, Ergebnisse von Befehlen,",
                  "Ordnernamen).",
+                 "Dazu, wenn du sie gleich mitnimmst: deine Beschreibung und die Lessons,",
+                 "die ppp außerhalb eines Projekts für den Betreuer festgehalten hat.",
                  "",
                  f"Wer die Daten bekommt: {name + ', ' if name else 'der '}Betreuer von ppp, per Mail",
                  f"an {address}. Die Mail schickst du",
@@ -544,52 +621,84 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
     say("")
     say("Danke. Ich suche die Chats auf diesem Rechner (nur lesen) ...")
     found = chats(src_home, appdata_of(home))
-    if not found:
+    waiting = pending_lessons(lessons)
+    if not found and not waiting:
         say("Keine Chats gefunden. Es wurde nichts gesammelt.")
         return 1
+    if waiting:  # the model wrote them: here the user sees what goes (review 9.12.)
+        say("")
+        say(f"Lessons ohne Projekt ({len(waiting)}), von ppp für den Betreuer festgehalten:")
+        for f, title in waiting:
+            say(f"  {f.stem}  {title}")
     n_ppp = sum(c.ppp for c in found)
     n_other = len(found) - n_ppp
-    say("")
-    say(f"{'Nr':>4}  {'Zuletzt':<16}  {'Ordner':<20}  {'Nachr.':>6}  Titel")
-    if n_ppp:
-        say(f"Chats mit ppp ({n_ppp}):")
-    for chat in found:
-        if not chat.ppp and chat.nr == n_ppp + 1:
-            say(f"Andere Themen ({n_other}), gehen nur mit, wenn du sie ausdrücklich wählst:")
-        say(row(chat))
-    say("Nachr. = deine Nachrichten im Chat (nur in der Agents-Ansicht gezählt)")
-    chosen, kind = [], ""
-    for _ in range(5):
+    chosen, kind = [], "keine Chats"
+    if found:
         say("")
-        say("Welche Chats sollen mit?")
-        if n_ppp == 1:
-            say("  Enter     den Chat mit ppp (Nr. 1)")
-        elif n_ppp > 1:
-            say(f"  Enter     alle {n_ppp} Chats mit ppp (Nr. 1 bis {n_ppp})")
-        say("  Nummern   nur diese, zum Beispiel 1,3,5-7 (auch Nummern unter Andere Themen)")
-        if n_other:
-            say(f"  alle      alle {len(found)} Chats, auch {n_other} zu anderen Themen")
-        say("  x         abbrechen")
-        given = answer("Auswahl: ")
-        chosen, kind, problem = choose("x" if given is None else given, found)
-        if chosen:
-            break
-        if not problem:
+        say(f"{'Nr':>4}  {'Zuletzt':<16}  {'Ordner':<20}  {'Nachr.':>6}  Titel")
+        if n_ppp:
+            say(f"Chats mit ppp ({n_ppp}):")
+        for chat in found:
+            if not chat.ppp and chat.nr == n_ppp + 1:
+                say(f"Andere Themen ({n_other}), gehen nur mit, wenn du sie ausdrücklich wählst:")
+            say(row(chat))
+        say("Nachr. = deine Nachrichten im Chat (nur in der Agents-Ansicht gezählt)")
+        for _ in range(5):
+            say("")
+            say("Welche Chats sollen mit?")
+            if n_ppp == 1:
+                say("  Enter     den Chat mit ppp (Nr. 1)")
+            elif n_ppp > 1:
+                say(f"  Enter     alle {n_ppp} Chats mit ppp (Nr. 1 bis {n_ppp})")
+            say("  Nummern   nur diese, zum Beispiel 1,3,5-7 (auch Nummern unter Andere Themen)")
+            if n_other:
+                say(f"  alle      alle {len(found)} Chats, auch {n_other} zu anderen Themen")
+            say("  0         keine Chats, nur deine Beschreibung" + (" und die Lessons" if waiting else ""))
+            say("  x         abbrechen")
+            given = answer("Auswahl: ")
+            if given is not None and given.strip() == "0":
+                chosen, kind = [], "keine Chats"
+                break
+            chosen, kind, problem = choose("x" if given is None else given, found)
+            if chosen:
+                break
+            if not problem:
+                say(CANCEL)
+                return 0
+            say(problem)
+        else:
             say(CANCEL)
             return 0
-        say(problem)
-    if not chosen:
-        say(CANCEL)
+    send_lessons = []
+    if waiting:
+        given = answer(("Die Lesson" if len(waiting) == 1 else f"Die {len(waiting)} Lessons") + " mitschicken? (Enter = ja, n = nein): ")
+        if given is None:
+            say(CANCEL)
+            return 0
+        send_lessons = [f for f, _ in waiting] if given.strip().lower() not in CANCEL_WORDS else []
+    say("")
+    say("Was ist passiert, oder was wünschst du dir? Mehrere Zeilen gehen, auch eingefügter")
+    say("Text mit Absätzen; eine Zeile nur mit einem Punkt (.) beendet. Enter überspringt.")
+    written: list[str] = []
+    while len(written) < 500:
+        line = answer("> ")
+        if line is None or line.strip() == "." or (not written and not line.strip()):
+            break
+        written.append(line.rstrip())
+    description = "\n".join(written).strip()
+    if not chosen and not send_lessons and not description:
+        say("Nichts ausgewählt. " + CANCEL)
         return 0
     chosen_other = sum(not c.ppp for c in chosen)
     say("")
-    say(f"Ausgewählt: {count(len(chosen))}" + (f", davon {chosen_other} zu anderen Themen" if chosen_other else ""))
+    say(f"Ausgewählt: {count(len(chosen))}" + (f", davon {chosen_other} zu anderen Themen" if chosen_other else "")
+        + (f", {lessons_count(len(send_lessons))}" if send_lessons else "") + (", deine Beschreibung" if description else ""))
     if len(chosen) <= 25:
         for chat in chosen:
             say(row(chat))
     else:
         say("  Nr. " + ", ".join(str(c.nr) for c in chosen))
-    go = answer("Diese Chats exportieren? (Enter = ja, x = abbrechen): ")
+    go = answer("Exportieren? (Enter = ja, x = abbrechen): ")
     if go is None or go.strip().lower() not in ("", "ja", "j"):
         say(CANCEL)
         return 0
@@ -604,6 +713,17 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
     gaps = copy_chats(chosen, stage)
     for chat in gaps:
         say(f"Nicht vollständig kopiert: Nr. {chat.nr} {chat.title}")
+    if description:
+        (stage / NOTES).mkdir(exist_ok=True)
+        (stage / NOTES / "description.txt").write_text(description + "\n", encoding="utf-8", newline="\n")
+    copied = []
+    for f in send_lessons:
+        try:
+            (stage / NOTES / "lessons").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, stage / NOTES / "lessons" / f.name)
+            copied.append(f)
+        except OSError:
+            say(f"Lesson nicht kopiert: {f.name}")
     try:
         attachments, notes, cut = pack(stage, single, limit)
     except (OSError, zipfile.BadZipFile) as ex:
@@ -615,6 +735,14 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
             _reveal(stage)
         return 1
     shutil.rmtree(stage, ignore_errors=True)
+    moved = 0
+    for f in copied:  # only after the ZIP is there, each on its own: OneDrive or an editor may hold one
+        try:
+            (lessons / "sent").mkdir(exist_ok=True)
+            shutil.move(str(f), str(lessons / "sent" / f.name))
+            moved += 1
+        except OSError:
+            say(f"Lesson nicht verschoben, sie bleibt für das nächste Mal: {f.name}")
     for line in notes + cut:
         say(line)
     if cut:
@@ -624,10 +752,11 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
     total = sum(p.stat().st_size for p in attachments)
     mb = f"{total / 1e6:.1f}"
     sizes = [f"{p.name} ({p.stat().st_size / 1e6:.1f} MB)" for p in attachments]
+    extra = (f", {lessons_count(len(copied))}" if copied else "") + (", deine Beschreibung" if description else "")
     if len(attachments) == 1:
-        say(f"FERTIG: {count(len(chosen))} ({kind}), {mb} MB in {attachments[0]}")
+        say(f"FERTIG: {count(len(chosen))} ({kind}){extra}, {mb} MB in {attachments[0]}")
     else:
-        say(f"FERTIG: {count(len(chosen))} ({kind}), {mb} MB, geteilt in {len(attachments)} ZIP-Dateien zu je höchstens "
+        say(f"FERTIG: {count(len(chosen))} ({kind}){extra}, {mb} MB, geteilt in {len(attachments)} ZIP-Dateien zu je höchstens "
             f"{part_mb:g} MB, in {target}:")
         for s in sizes:
             say(f"  {s}")
@@ -637,6 +766,13 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
         say("Die Anhänge sind zusammen größer als 20 MB und passen vielleicht nicht in eine Mail. Dann bitte per Teams "
             "oder als OneDrive-Freigabe schicken.")
     say(f"Nach dem Senden kannst du die ZIP-Datei{'en' if len(attachments) > 1 else ''} in {target} löschen.")
+    if moved:
+        say(("Die Lesson liegt" if moved == 1 else f"Die {moved} Lessons liegen") + f" jetzt in {lessons / 'sent'}.")
+    say("")
+    say("Ohne Chat, etwa wenn dein Kontingent aufgebraucht ist, startest du dieses Fenster "
+        + ("in PowerShell mit:" if os.name == "nt" else "im Terminal mit:"))
+    say("  " + terminal_line())
+    say("")
 
     which, reason = outlook_kind(outlook)
     if not which and mail:
@@ -659,6 +795,12 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
             f"Davon zu anderen Themen: {chosen_other}"]
     body += ([f"In {len(attachments)} ZIP-Dateien, zusammen {mb} MB:", *sizes] if len(attachments) > 1
              else [f"Größe der Datei: {mb} MB"])
+    excerpt = description if len(description) <= EXCERPT else description[:EXCERPT].rstrip() + " ..."
+    if copied:
+        body += [f"Lessons ohne Projekt: {len(copied)} (notes/lessons/)"]
+    if description:
+        body += ["", "Beschreibung" + (" (Auszug, vollständig in notes/description.txt)" if excerpt != description
+                                       else " (auch in notes/description.txt)") + ":", excerpt, ""]
     body += [f"Nicht vollständig kopiert: {len(gaps)}", f"Einwilligung: in ppp feedback erteilt am {consent}",
              f"Erstellt: {stamp}", "", "Viele Grüße"]
     opened = False
@@ -670,8 +812,9 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
                 "Explorer-Fenster hinein.")
     if not opened:
         text = (f"Hallo{' ' + first if first else ''}, anbei der Export meiner Copilot-Chats ({kind}, {count(len(chosen))}, davon {chosen_other} "
-                f"zu anderen Themen, {mb} MB). Einwilligung in ppp feedback erteilt am {consent}. Bitte {the_files} "
-                "anhängen.")
+                f"zu anderen Themen{', ' + lessons_count(len(copied)) if copied else ''}, {mb} MB). Einwilligung in "
+                f"ppp feedback erteilt am {consent}. Bitte {the_files} anhängen."
+                + (f" Beschreibung: {excerpt}" if description else ""))
         ok = _open(f"mailto:{address}?subject={quote(ascii_text(subject), safe='')}&body={quote(ascii_text(text), safe='')}")
         say("")
         say(f"Eine neue Mail an {address} mit Betreff und Text ist offen, aber noch OHNE Anhang." if ok else
@@ -685,7 +828,9 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
 
 # ------------------------------------------------------------------ the call of the agent
 def window_command(address: str, extra: list[str]) -> list[str]:
-    return [sys.executable, "-I", str(PPP_PY), "feedback", "--here", "--pause", "--to", address, *extra]
+    """Without an address the window asks for it (since 0.34.6)."""
+    return [sys.executable, "-I", str(PPP_PY), "feedback", "--here", "--pause", *(["--to", address] if address else []),
+            *extra]
 
 
 def launch(address: str, extra: list[str]) -> list[str]:
@@ -696,7 +841,9 @@ def launch(address: str, extra: list[str]) -> list[str]:
         return ["OPENED: a window of ppp feedback is open on the user's screen. The user answers there: consent, the "
                 "chats, a confirmation; then a mail draft to the maintainer and an Explorer window with the ZIP open.",
                 "Tell the user in one line: answer in the window, drag the ZIP into the mail and send it. Read no chat "
-                "and no ZIP; wait for the user."]
+                "and no ZIP; wait for the user.",
+                "Name once, in the user's language, this line that starts the same window without a chat, e.g. when the "
+                f"monthly quota is spent (PowerShell): {terminal_line()}"]
     shown = " ".join(f'"{c}"' if " " in c else c for c in cmd)
     return ["RUN BY THE USER: no window here (only on Windows). The user runs this line in a terminal and answers there:",
             shown]

@@ -1371,7 +1371,49 @@ def _next_number(names: list[str]) -> str:
     return f"{max(used, default=0) + 1:03d}"
 
 
-def new(root: Path, kind: str, title: str, machine: str = "MAC") -> Path:
+LESSON_FIELDS = {"observation": "**Observation:**", "rule": "**Rule:**", "evidence": "**Evidence:**",
+                 "validity": "**Validity:**", "tags": "tags:"}
+
+
+def _lesson(title: str, machine: str, taken: list[str], fields: dict | None) -> tuple[str, str]:
+    """ID and text of a lesson: <AREA>-<yyyymmdd>-<machine>-<nn>, the next number after the taken names; the fields
+    given replace the placeholders of the template."""
+    area, _, rest = title.partition(":")
+    if area.strip() not in AREAS or not rest.strip():
+        raise ToolError("Lesson title as '<area>: <title>' with area one of " + ", ".join(AREAS))
+    today = date.today().isoformat()
+    code = f"{AREAS[area.strip()]}-{today.replace('-', '')}-{machine}"
+    n = 1 + max((int(Path(name).stem.rsplit("-", 1)[1]) for name in taken
+                 if Path(name).name.startswith(f"{code}-") and name.endswith(".md")), default=0)
+    lesson_id = f"{code}-{n:02d}"
+    text = fill((TEMPLATES / "files" / "lesson.md").read_text(encoding="utf-8"),
+                {"id": lesson_id, "title": rest.strip(), "date": today}).replace(
+        "area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | office-scripts | solutions | vscode | general>",
+        f"area: {area.strip()}")
+    for key, label in LESSON_FIELDS.items():
+        value = " ".join(str((fields or {}).get(key) or "").split())
+        if value:
+            text = re.sub(rf"^{re.escape(label)} <[^>\n]*>$", lambda m: f"{label} {value}", text, count=1, flags=re.M)
+    return lesson_id, text
+
+
+def personal_lesson(folder: Path, title: str, machine: str, fields: dict | None = None) -> Path:
+    """A lesson outside a ppp project, in ~/.ppp/lessons/; ppp feedback takes it to the maintainer and moves it to
+    sent/, whose names stay taken. Its text comes as options: the agent edits nothing outside its workspace (review
+    9.12.)."""
+    missing = [f"--{k}" for k in ("observation", "rule", "evidence") if not (fields or {}).get(k)]
+    if missing:
+        raise ToolError("Outside a ppp project the lesson needs its text as options: " + ", ".join(missing)
+                        + " (no tenant names, URLs, IDs or person names).")
+    taken = [p.name for p in folder.rglob("*.md")] if folder.is_dir() else []
+    lesson_id, text = _lesson(title, machine, taken, fields)
+    path = folder / f"{lesson_id}.md"
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.encode("utf-8"))
+    return path
+
+
+def new(root: Path, kind: str, title: str, machine: str = "MAC", fields: dict | None = None) -> Path:
     today = date.today().isoformat()
     if kind == "package":
         changes = root / "changes"
@@ -1414,14 +1456,8 @@ def new(root: Path, kind: str, title: str, machine: str = "MAC") -> Path:
             history = gitutil.git(root, "log", "--all", "--format=%B", "--name-only", "--", "lessons/",
                                   check=False).decode("utf-8", "replace")
             names += [f"{found}.md" for found in re.findall(rf"\b{re.escape(code)}-\d+\b", history)]
-        n = 1 + max((int(Path(name).stem.rsplit("-", 1)[1]) for name in names
-                     if Path(name).name.startswith(f"{code}-") and name.endswith(".md")), default=0)
-        lesson_id = f"{code}-{n:02d}"
+        lesson_id, text = _lesson(title, machine, names, fields)
         path = folder / f"{lesson_id}.md"
-        text = fill((TEMPLATES / "files" / "lesson.md").read_text(encoding="utf-8"),
-                    {"id": lesson_id, "title": rest.strip(), "date": today}).replace(
-            "area: <power-automate | power-apps | sharepoint | power-bi | copilot-studio | office-scripts | solutions | vscode | general>",
-            f"area: {area.strip()}")
     else:
         raise ToolError(f"Unknown kind {kind}")
     if path.exists():

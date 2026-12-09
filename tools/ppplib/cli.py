@@ -941,12 +941,28 @@ def cmd_migrate(a) -> int:
 
 
 def cmd_new(a) -> int:
+    fields = {k: getattr(a, k, None) for k in ("observation", "rule", "evidence", "validity", "tags")}
+    if a.kind == "lesson" and a.project is None:
+        try:
+            find_root(None)
+        except ToolError as ex:
+            if not str(ex).startswith("Not a ppp project"):
+                raise  # the old copy of a moved project stays an error
+            # colleague 1.12.: outside a project the lesson had no way and went into the session folder of the host
+            from . import agent
+            path = structure.personal_lesson(agent.PPP_HOME / "lessons", a.title,
+                                             "WIN" if sys.platform == "win32" else "MAC", fields)
+            print(f"Created {path} (outside a ppp project). ppp feedback takes it to the maintainer of ppp, with chats "
+                  "or alone; the learning session of ppp builds it into the plugin.")
+            return 0
+    elif any(fields.values()) and a.kind != "lesson":
+        raise ToolError("--observation, --rule, --evidence, --validity and --tags belong to ppp new lesson.")
     root = find_root(a.project)
     if a.kind == "spec-delta":
         package, _, capability = a.title.partition(":")
         path = structure.spec_delta(root, package.strip(), capability.strip())
     else:
-        path = structure.new(root, a.kind, a.title, "WIN" if sys.platform == "win32" else "MAC")
+        path = structure.new(root, a.kind, a.title, "WIN" if sys.platform == "win32" else "MAC", fields)
     print(f"Created {gitutil.rel(root, path)}")
     if a.kind == "lesson":
         # learning session 01.12.: asked to make a wish the standard of ppp, an agent wrote the lesson and then changed
@@ -1142,11 +1158,10 @@ def cmd_sessions(a) -> int:
 def cmd_feedback(a) -> int:
     from . import agent, feedback
     address = a.to or (agent.read_settings() or {}).get("reportTo") or ""
-    if not address:
-        raise ToolError("No address for ppp feedback. Ask the user on one card for the address of the maintainer on the "
-                        "PPP Hub page (a field, nothing else), then ppp settings --report-to <address> and ppp feedback "
-                        "again.")
-    address = feedback.check_address(address)
+    if address:  # without one the window asks for it (since 0.34.6: also without a chat, review 9.12.)
+        address = feedback.check_address(address)
+    if not agent.TOOL_CALL.is_file():  # the line that starts the window without a chat reads it (colleague 7.12.: missing)
+        agent.write_tool_call()
     home = Path(a.home).expanduser() if a.home else None
     out = Path(a.out).expanduser() if a.out else None
     if not a.here:
@@ -1568,9 +1583,14 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("kind", choices=("package", "design", "decision", "spec", "spec-delta", "lesson"),
                    help="package: changes/NNN-name/ with proposal.md and tasks.md · design: design.md in a package "
                         "(title = package number) · decision: decisions/NNN-name.md · spec: specs/<name>.md · "
-                        "spec-delta: '<package number>: <capability>' · lesson: '<area>: <title>' in lessons/ with area "
-                        "one of " + ", ".join(structure.AREAS))
+                        "spec-delta: '<package number>: <capability>' · lesson: '<area>: <title>' in lessons/ of the "
+                        "project, outside a project in ~/.ppp/lessons/ for ppp feedback (then give its text with "
+                        "--observation, --rule and --evidence), with area one of " + ", ".join(structure.AREAS))
     c.add_argument("title", help="title or name")
+    for name, what in (("observation", "what exactly happened, without tenant names, URLs, IDs or person names"),
+                       ("rule", "what agents do or avoid from now on"), ("evidence", "kind of proof"),
+                       ("validity", "UI or connector state, limits"), ("tags", "tags, comma separated")):
+        c.add_argument(f"--{name}", default=None, help=f"lesson: {what}")
 
     c = command("setupflow", cmd_setupflow, "Write the setup flow logic from schema.json into the exported scaffold "
                                             "<prefix>_Setup; it checks schema.json first (lists, fields, start values, "
@@ -1636,10 +1656,11 @@ def build_parser() -> argparse.ArgumentParser:
                                    "ZIP goes into Downloads (split above 11 MB) and a mail draft to the maintainer opens "
                                    "with an Explorer window to drag the ZIP in. The user sends the mail. Run it when the user "
                                    "wants to report a problem with ppp or send chats to its maintainer; read no chat and no "
-                                   "ZIP, and put nothing of the dialog on cards. The address is reportTo in the settings: "
-                                   "without it the command says to ask on one card and save it with ppp settings "
-                                   "--report-to <address>. Elsewhere than Windows it names the line the user runs in a "
-                                   "terminal.",
+                                   "ZIP, and put nothing of the dialog on cards. The address is reportTo in the settings; "
+                                   "without it the window asks for it and saves it. The window also takes the lessons "
+                                   "kept outside a project (~/.ppp/lessons) and a description of the user; it starts "
+                                   "without a chat from a terminal (the line it names at its end). Elsewhere than "
+                                   "Windows it names the line the user runs in a terminal.",
                        epilog=EPILOG)
     c.add_argument("--to", default="", help="address for this call (default: reportTo from the settings)")
     c.add_argument("--here", action="store_true", help="run the dialog in this console instead of opening a window")

@@ -2,6 +2,12 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.6 (2026-12-09)
+- ppp new lesson außerhalb eines Projekts: die Lesson kommt nach ~/.ppp/lessons/, der Text als Optionen (--observation, --rule, --evidence, --validity, --tags)
+- ppp feedback nimmt Lessons ohne Projekt (mit Kennung und Titel gezeigt, danach in sent/) und eine Beschreibung mit, in der ZIP unter notes/; 0 schickt beides ohne Chats; in die Mail ein Auszug
+- ppp feedback ohne Chat: das Fenster fragt selbst nach der Adresse und speichert nur reportTo; es nennt die PowerShell-Zeile, die es ohne Modell startet; fehlt tool-call.txt, legt ppp feedback die Datei an
+- Skill feedback: Lesson vor dem Feedback, keine Karte für die Adresse, die Zeile ohne Chat einmal nennen
+
 ## 0.34.5 (2026-12-09)
 - Einrichtung (Skill setup, ppp setup): Findet ppp kein Python, fragt der Agent einmal nach dem Pfad und hält es mit ppp setup fest; --install und --vscode halten ein fehlendes Python fest, ein festgehaltenes bleibt
 - ppp setup --check nennt ppp version mit update und dem Weg zu einem neueren Release, auch außerhalb eines Projekts

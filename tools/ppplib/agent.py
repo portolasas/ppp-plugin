@@ -326,6 +326,19 @@ def read_settings() -> dict | None:
         return None
 
 
+def save_report_to(address: str) -> None:
+    """Only reportTo into the settings: the window of ppp feedback asks for it on a computer whose settings may hold
+    nothing else yet (write_settings needs language and guidance, review 9.12.). A file that is no JSON stays."""
+    from .feedback import check_address
+    current = read_settings()
+    if current is None and SETTINGS.exists():
+        raise ToolError(f"{SETTINGS} is no valid JSON; ppp leaves it as it is")
+    current = current if isinstance(current, dict) else {}
+    current["reportTo"] = check_address(address)
+    PPP_HOME.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
 def publisher_of(settings: object) -> dict | None:
     """The publisher in the settings (uniqueName, displayName, prefix, optionValuePrefix) when all four values are valid;
     None when there is none, it is no object or a value is wrong. Never raises: the hook relies on that."""
