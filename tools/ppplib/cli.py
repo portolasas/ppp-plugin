@@ -178,20 +178,41 @@ OWN_MODULES = {"playwright", "docx", "pptx", "pymupdf", "fitz", "PIL", "openpyxl
 
 
 def _project_or_none(project: Path | None) -> Path | None:
+    """The project, or None outside one. A --project that is none and the old copy ppp move left behind stay errors:
+    neither falls back to the current folder (review 9.12.)."""
     try:
         return find_root(project)
-    except ToolError:
-        return None
+    except ToolError as ex:
+        if project is None and str(ex).startswith("Not a ppp project"):
+            return None
+        raise
+
+
+def _here(what: str, command: str) -> Path:
+    """The current folder for a command without a path outside a project, searched pbi.SEARCH_DEPTH levels deep. The
+    home folder and a drive root are refused: the search would cover the disk ("Nothing found at None", colleague
+    7.12.)."""
+    cwd = Path.cwd().resolve()
+    if cwd == Path.home().resolve() or cwd == Path(cwd.anchor):
+        raise ToolError(f"No path given and no ppp project in {cwd}: give the folder with {what}, e.g. "
+                        f"ppp {command} \"<folder>\", or run it in that folder.")
+    print(f"Folder: {cwd} (no path given; searched {pbi.SEARCH_DEPTH} levels deep)")
+    return cwd
 
 
 def cmd_canvas(a) -> int:
     root = _project_or_none(a.project)
     if a.de is not None:
         return _formulas_de(root, a.de, a.out)
-    target = Path(a.path) if a.path else (root / "components" / "power-apps" / "screens" if root else None)
-    if not target or not target.exists():
+    here = not a.path and root is None
+    target = Path(a.path) if a.path else (root / "components" / "power-apps" / "screens" if root else
+                                          _here("the screen YAML", "canvas"))
+    if not target.exists():
         raise ToolError(f"No screen YAML found at {target}. Give a folder or a .pa.yaml file.")
-    files = sorted(target.rglob("*.pa.yaml")) if target.is_dir() else [target]
+    if here:
+        files = sorted(p for p in pbi.walk(target, pbi.SEARCH_DEPTH) if p.name.lower().endswith(".pa.yaml"))
+    else:
+        files = sorted(target.rglob("*.pa.yaml")) if target.is_dir() else [target]
     if a.versions == "none":
         versions_file = None
     elif a.versions:
@@ -224,11 +245,12 @@ def cmd_canvas(a) -> int:
 
 def cmd_pbi(a) -> int:
     root = _project_or_none(a.project)
-    target = Path(a.path) if a.path else (root / "components" / "power-bi" if root else None)
-    if not target or not target.exists():
+    here = not a.path and root is None
+    target = Path(a.path) if a.path else (root / "components" / "power-bi" if root else _here("the PBIP", f"pbi {a.action}"))
+    if not target.exists():
         raise ToolError(f"Nothing found at {target}. Give a folder with a PBIP, a .pbip file or a .SemanticModel/.Report folder.")
     base = root or (target.parent if target.is_file() or target.suffix in (".SemanticModel", ".Report") else target)
-    models, reports = pbi.load(target)
+    models, reports = pbi.load(target, pbi.SEARCH_DEPTH if here else None)
     if a.action == "list":
         lines = pbi.listing(models, reports, base.resolve())
         print("\n".join(lines[:a.max]))
@@ -242,7 +264,9 @@ def cmd_pbi(a) -> int:
     if len(lines) > a.max:
         print(f"... {len(lines) - a.max} more findings (--max {a.max})")
     print(summary)
-    print(rep.result())
+    # "OK" read like an acceptance, while Desktop still failed (colleague 1.–8.12.): the line says what it covers
+    print(rep.result() + ("" if rep.errors else "; static: names, structure and bindings; Desktop still loads the "
+                                                 "model, evaluates M and DAX and draws the visuals"))
     return 1 if rep.errors else 0
 
 
@@ -1348,10 +1372,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = command("pbi", cmd_pbi, "Power BI as PBIP: list the model (TMDL or model.bim) and the report pages compactly, or check "
                                 "them before opening in Desktop (field references, names, BOM, $schema, time functions, "
-                                ".pbi data files in git). Reads PBIP only, no PBIX and no row data.", False)
+                                "DAX variable names, a comma before in, visual.query, .pbi data files in git). The check "
+                                "is static: Desktop still loads the model, evaluates M and DAX and draws the visuals. "
+                                "Reads PBIP only, no PBIX and no row data.", False)
     c.add_argument("action", choices=("list", "check"), help="list: one line per object; check: findings, exit code 1 on errors")
     c.add_argument("path", nargs="?", default="", help="folder, .pbip file or one .SemanticModel/.Report folder "
-                                                       "(default: components/power-bi)")
+                                                       "(default: components/power-bi in a project, else the current "
+                                                       f"folder, {pbi.SEARCH_DEPTH} levels deep)")
     c.add_argument("--max", type=int, default=400, help="lines shown (default 400)")
 
     c = command("osts", cmd_osts, "Office Scripts in components/office-scripts/ (skill office-scripts): check them "

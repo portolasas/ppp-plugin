@@ -1,10 +1,14 @@
 """Power BI as PBIP (PLUGIN PL-22): list the semantic model (TMDL or model.bim) and the report (PBIR or PBIR-Legacy)
 compactly, and check both before the user opens them in Power BI Desktop. Standard library only; reads no row data.
 
-Findings: M1 indent, M2 unquoted name, M3 relationship column, M4 time function; R1 JSON, R2 BOM, R3 $schema, R4 name,
-R5 pageBinding, R6 filter name, R7 field reference, R8 page order, R9 legacy format, R10 no custom theme, R11 Deneb
-visuals, R12 group or interaction that is not on the page, R13 pages of one report on a light and on a dark background,
-R14 the box of a visual against its page, R15 text against its background; G1 data files and git; P1 path length.
+Findings: M1 indent, M2 unquoted name, M3 relationship column, M4 time function, M5 error queries, M6 name of a DAX
+variable, M7 comma before in; R1 JSON, R2 BOM, R3 $schema, R4 name, R5 pageBinding, R6 filter name, R7 field reference,
+R8 page order, R9 legacy format, R10 no custom theme, R11 Deneb visuals, R12 group or interaction that is not on the
+page, R13 pages of one report on a light and on a dark background, R14 the box of a visual against its page, R15 text
+against its background, R16 visual.query against its schema; G1 data files and git; P1 path length.
+
+The check is static (0.34.7): names, structure and bindings. Desktop still loads the model, evaluates M and DAX and
+draws the visuals; M6, M7 and R16 catch three errors that only Desktop had reported (colleague 1.12. and 8.12.).
 """
 from __future__ import annotations
 
@@ -41,6 +45,23 @@ DATA_FILES = ("cache.abf", "localSettings.json")
 # writes both into the model: three clicks left three copies (PBI-20261110-MAC-01). German and English Desktop.
 ERROR_GROUP = re.compile(r"^queryGroup(:?)\s+'?((?:Abfragefehler|Query Errors)\b[^']*)", re.I)
 TIME_HINT = "returns UTC-based values in the service; convert explicitly (skill power-bi, references/time.md)"
+# M6: a DAX variable takes a-z, A-Z, 0-9 and _, no digit first, no delimiters, no table name and no reserved word
+# (learn.microsoft.com/dax/var-dax). Microsoft publishes no list of the words: NAME failed in Desktop ("incorrect
+# syntax for Name", colleague 8.12.), VAR and RETURN break the grammar. The others are reserved in Analysis Services
+# (MDX) or keywords of DAX queries, not confirmed for variables: a warning only.
+VAR_DECL = re.compile(r"\bVAR\s+([^\s=]+)\s*=", re.I)
+VAR_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+VAR_ERROR = {"NAME", "VAR", "RETURN"}
+VAR_WARN = {"DEFINE", "EVALUATE", "ORDER", "BY", "START", "AT", "MEASURE", "TABLE", "COLUMN", "IN", "NOT", "TRUE",
+            "FALSE", "VALUE", "COUNT", "SUM", "LEVEL", "CELL", "TYPE", "INDEX"}
+M_COMMA_IN = re.compile(r",\s*\bin\b")   # M is case-sensitive: the keyword is in, never DAX IN
+# TMDL lines that start an expression: the object (or property) and the language of its text
+DAX_OBJECTS = {"measure", "column", "calculationItem", "function", "tablePermission"}
+EXPR_PROP = re.compile(r"^(source|formatStringDefinition|detailRowsDefinition)\s*=\s*(.*)$")
+# R16: what visual.query holds (schema visualConfiguration 2.8.0) and where keys written into queryState belong
+QUERY_KEYS = {"queryState", "sortDefinition", "options", "isDrillDisabled"}
+HOME = {"visualContainerObjects": "visual", "objects": "visual", "sortDefinition": "visual.query",
+        "options": "visual.query", "isDrillDisabled": "visual.query"}
 
 
 @dataclass
@@ -64,6 +85,7 @@ class Model:
     expressions: list = field(default_factory=list)  # (name, sources)
     texts: list = field(default_factory=list)        # (where, text) for the time rule, without auto date tables
     error_queries: list = field(default_factory=list)  # (where, query group) per query that "View errors" left
+    exprs: list = field(default_factory=list)        # ("M" | "DAX", file or place, first line or None, text)
     findings: list = field(default_factory=list)     # (level, message)
 
 
@@ -234,8 +256,22 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
     table = obj = None  # depth-0 table, the depth-1/2 object properties belong to
     top = ""            # keyword of the current depth-0 object
     auto = fence = False
+    expr = None         # the expression being read: [language, first line, depth of its line, lines]
+    part = ""           # kind of the current partition: m, calculated, …
     for no, raw in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
         where = f"{rel}:{no}"
+        tabs = len(raw) - len(raw.lstrip("\t"))
+        if expr is not None:  # a multi-line expression stands two levels below its object or property
+            if fence or not raw.strip() or tabs > expr[2] + 1:
+                expr[3].append(raw)
+            else:
+                model.exprs.append((expr[0], rel, expr[1], "\n".join(expr[3])))
+                expr = None
+        if expr is None and not fence and not auto:
+            expr = _opening(raw.strip(), tabs, top, part, no)
+        d = DECL.match(raw.strip())
+        if d and d.group(1) == "partition":
+            part = tmdl_name(d.group(2))[1].lstrip("=").strip().casefold()
         if fence:
             if raw.strip().endswith("```"):
                 fence = False
@@ -307,6 +343,66 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
             obj[1].update(SOURCES.findall(text))
         elif top == "table" and table is not None and obj == "partition":
             table.sources.update(SOURCES.findall(text))
+    if expr is not None:
+        model.exprs.append((expr[0], rel, expr[1], "\n".join(expr[3])))
+
+
+def _opening(text: str, tabs: int, top: str, part: str, no: int) -> list | None:
+    """The expression a TMDL line starts, with its language: a measure, a calculated column, a calculation item, a
+    function or a role filter in DAX; the source of a partition in M or, calculated, in DAX; a shared expression in M."""
+    m = EXPR_PROP.match(text)
+    if m:
+        lang = {"m": "M", "calculated": "DAX"}.get(part) if m.group(1) == "source" else "DAX"
+        return [lang, no, tabs, [m.group(2)]] if lang and top == "table" else None
+    d = DECL.match(text)
+    if not d:
+        return None
+    kw = d.group(1)
+    rest = tmdl_name(d.group(2))[1]
+    if not rest.startswith("="):
+        return None
+    if kw == "expression" and tabs == 0:
+        return ["M", no, tabs, [rest[1:].strip()]]
+    if kw in DAX_OBJECTS and (top == "table" or kw == "function" and tabs == 0 or kw == "tablePermission" and top == "role"):
+        return ["DAX", no, tabs, [rest[1:].strip()]]
+    return None
+
+
+def _code(text: str, lang: str) -> str:
+    """The text with comments and strings blanked, quoted names and brackets (DAX) masked with \\x01; same length and
+    line breaks, so a position in it is the position in the text."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        c, two = text[i], text[i:i + 2]
+        if two == "//" or (two == "--" and lang == "DAX"):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            fill = " "
+        elif two == "/*":
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            fill = " "
+        elif c == '"' or (lang == "DAX" and c in "'["):
+            close = {"[": "]"}.get(c, c)
+            end = i + 1
+            while end < n:
+                if text[end] == close:
+                    if text[end + 1:end + 2] == close:  # "" '' ]] escape the delimiter
+                        end += 2
+                        continue
+                    break
+                end += 1
+            end = min(end + 1, n)
+            fill = " " if c == '"' else "\x01"
+        else:
+            i += 1
+            continue
+        for k in range(i, end):
+            if out[k] != "\n":
+                out[k] = fill
+        i = end
+    return "".join(out)
 
 
 def _bim(model: Model, f: Path, rel: str) -> None:
@@ -328,9 +424,11 @@ def _bim(model: Model, f: Path, rel: str) -> None:
                 table.calculated.append(c.get("name", ""))
                 if not auto:
                     model.texts.append((f"{rel} table {name} column {c.get('name')}", text(c.get("expression"))))
+                    model.exprs.append(("DAX", f"{rel} table {name} column {c.get('name')}", None, text(c.get("expression"))))
         for ms in t.get("measures") or []:
             table.measures[ms.get("name", "").casefold()] = ms.get("name", "")
             model.texts.append((f"{rel} table {name} measure {ms.get('name')}", text(ms.get("expression"))))
+            model.exprs.append(("DAX", f"{rel} table {name} measure {ms.get('name')}", None, text(ms.get("expression"))))
         for h in t.get("hierarchies") or []:
             table.hierarchies[h.get("name", "").casefold()] = (h.get("name", ""), {lv.get("name", "").casefold()
                                                                                     for lv in h.get("levels") or []})
@@ -341,8 +439,14 @@ def _bim(model: Model, f: Path, rel: str) -> None:
             table.sources.update(SOURCES.findall(body))
             if not auto:
                 model.texts.append((f"{rel} table {name} partition {p.get('name')}", body))
+                lang = {"m": "M", "calculated": "DAX"}.get(str(src.get("type", "")).casefold())
+                if lang:
+                    model.exprs.append((lang, f"{rel} table {name} partition {p.get('name')}", None, body))
         if t.get("calculationGroup"):
             table.kind = "calculationGroup"
+            for item in (t.get("calculationGroup") or {}).get("calculationItems") or []:
+                model.exprs.append(("DAX", f"{rel} table {name} calculationItem {item.get('name')}", None,
+                                    text(item.get("expression"))))
     for r in m.get("relationships") or []:
         q = lambda t, c: f"'{t}'.'{c}'"
         model.relationships.append({"id": r.get("name", ""), "where": f"{rel} relationship {r.get('name', '')}",
@@ -355,6 +459,8 @@ def _bim(model: Model, f: Path, rel: str) -> None:
         body = text(e.get("expression"))
         model.expressions.append((e.get("name", ""), set(SOURCES.findall(body))))
         model.texts.append((f"{rel} expression {e.get('name')}", body))
+        if str(e.get("kind", "m")).casefold() == "m":
+            model.exprs.append(("M", f"{rel} expression {e.get('name')}", None, body))
 
 
 # ------------------------------------------------------------------ report
@@ -469,6 +575,7 @@ def _pbir(rep: ReportDef, definition: Path, base: Path) -> None:
             if vdata.get("parentGroupName"):
                 parents.append((vf.name, vdata["parentGroupName"], vwhere))
             visual = vdata.get("visual") or {}
+            _query(visual.get("query"), vwhere, rep)
             kind = visual.get("visualType") or ("group" if "visualGroup" in vdata else "?")
             found = refs(visual.get("query")) + _filters(vdata.get("filterConfig"), vwhere, rep.findings)
             page.visuals.append(Visual(vf.name, kind, _title(visual.get("visualContainerObjects")), _unique(found), vwhere))
@@ -501,6 +608,24 @@ def _pbir(rep: ReportDef, definition: Path, base: Path) -> None:
         load(bm / "bookmarks.json")
 
 
+def _query(query, vwhere: str, rep: ReportDef) -> None:
+    """R16: queryState holds only the roles of the visual, each with projections; visualContainerObjects written into
+    it left Desktop with "Error loading report" while the check said OK (colleague 1.12.)."""
+    if not isinstance(query, dict):
+        return
+    for key, role in (query.get("queryState") or {}).items() if isinstance(query.get("queryState"), dict) else ():
+        if not isinstance(role, dict) or "projections" not in role:
+            home = f"; {key} belongs to {HOME[key]}" if key in HOME else ""
+            rep.findings.append(("ERROR", f"R16 {vwhere}: queryState.{key} has no projections; queryState holds only the "
+                                          f"roles of the visual, each with projections{home}. Desktop reports only "
+                                          "\"Error loading report\" (skill power-bi, references/pbip.md)"))
+    for key in query:
+        if key not in QUERY_KEYS:
+            home = f"; {key} belongs to {HOME[key]}" if key in HOME and HOME[key] != "visual.query" else ""
+            rep.findings.append(("WARN", f"R16 {vwhere}: visual.query.{key} is not part of visual.query (queryState, "
+                                         f"sortDefinition, options, isDrillDisabled){home}"))
+
+
 def _background(rep: ReportDef, vdata: dict, kind: str, page_color: str, theme, vwhere: str) -> None:
     """R14 a box of the other kind than its page (a white visual on a dark green page), R15 text that does not stand
     on its background (its own fill, else the box). Without its own background a visual shows the box of the theme;
@@ -509,13 +634,14 @@ def _background(rep: ReportDef, vdata: dict, kind: str, page_color: str, theme, 
     if kind in ("group", "?") or vdata.get("isHidden"):
         return
     color, _ = surface.box(vdata, page_color, theme, default_shown=kind not in BOXLESS)
-    if surface.kind(color) != surface.kind(page_color):
+    runtime = surface.runtime_box(vdata, theme)  # a colour from a measure is not judged (colleague 8.12.: traffic light)
+    if not runtime and surface.kind(color) != surface.kind(page_color):
         rep.findings.append(("WARN", f"R14 {vwhere}: a {surface.kind(color)} box ({color}) on a {surface.kind(page_color)} "
                                      f"page ({page_color}); give the visual the background of the page or switch its "
                                      "background off, and its text the text colour of that background (skill "
                                      "power-bi, references/design.md)"))
     low = [(where, c, own or color) for where, c, own in surface.text_colors(vdata, theme)
-           if surface.contrast(c, own or color) < 3]
+           if (own or not runtime) and surface.contrast(c, own or color) < 3]
     if low:
         rep.findings.append(("WARN", f"R15 {vwhere}: text does not stand on its background: "
                                      + ", ".join(f"{w} {c} on {b} ({surface.contrast(c, b):.1f}:1)" for w, c, b in low[:3])
@@ -563,17 +689,44 @@ def _legacy(rep: ReportDef, f: Path, base: Path) -> None:
 
 
 # ------------------------------------------------------------------ loading
-def load(target: Path) -> tuple[dict, list]:
-    """Models (path -> Model) and reports below target: a folder, a .pbip file or one item folder."""
+SEARCH_DEPTH = 3   # levels below the current folder when a command gets no path outside a project
+SKIP = {".git", "node_modules", "AppData", "__pycache__", ".venv", "venv", "$Recycle.Bin"}
+
+
+def walk(target: Path, depth: int | None = None) -> list:
+    """Every path below target; with depth only so many levels, without .git, node_modules, AppData and the inside of
+    .SemanticModel and .Report folders: the current folder may be a large one (review 9.12.)."""
+    if depth is None:
+        return list(target.rglob("*"))
+    out: list = []
+
+    def down(folder: Path, level: int) -> None:
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            return
+        for e in entries:
+            out.append(e)
+            if level < depth and e.name not in SKIP and e.suffix not in (".SemanticModel", ".Report") and e.is_dir():
+                down(e, level + 1)
+
+    down(target, 1)
+    return out
+
+
+def load(target: Path, depth: int | None = None) -> tuple[dict, list]:
+    """Models (path -> Model) and reports below target: a folder, a .pbip file or one item folder; depth limits the
+    search in a folder (walk)."""
     target = target.resolve()
+    found = walk(target, depth) if target.is_dir() and target.suffix not in (".SemanticModel", ".Report") else []
     if target.is_file() and target.suffix.lower() == ".pbip":
         pbips = [target]
         dirs = [d for d in (target.with_suffix(".SemanticModel"), target.with_suffix(".Report")) if d.is_dir()]
     elif target.is_dir() and target.suffix in (".SemanticModel", ".Report"):
         pbips, dirs = [], [target]
     elif target.is_dir():
-        pbips = sorted(target.rglob("*.pbip"))
-        dirs = sorted(d for d in target.rglob("*") if d.is_dir() and d.suffix in (".SemanticModel", ".Report")
+        pbips = sorted(p for p in found if p.suffix.lower() == ".pbip" and p.is_file())
+        dirs = sorted(d for d in found if d.suffix in (".SemanticModel", ".Report") and d.is_dir()
                       and ".pbi" not in d.relative_to(target).parts)
     else:
         pbips, dirs = [], []
@@ -593,7 +746,8 @@ def load(target: Path) -> tuple[dict, list]:
                 else:
                     missing.append(f"{f.name} -> {path}")
     if not dirs:
-        pbix = sorted(target.rglob("*.pbix")) if target.is_dir() else ([target] if target.suffix.lower() == ".pbix" else [])
+        pbix = sorted(p for p in found if p.suffix.lower() == ".pbix") if target.is_dir() else \
+            ([target] if target.suffix.lower() == ".pbix" else [])
         hint = (f" Found PBIX ({', '.join(p.name for p in pbix[:3])}); ppp reads PBIP only." if pbix else "")
         hint += (f" The .pbip names a missing folder ({'; '.join(missing[:3])}): move the .pbip with its "
                  ".Report and .SemanticModel folders together." if missing else "")
@@ -695,12 +849,13 @@ def check(models: dict, reports: list, rep: Report, base: Path) -> str:
         for where, text in m.texts:
             for found in M_TIME.findall(text) + [x.strip(" (") for x in DAX_TIME.findall(text)]:
                 rep.error(f"M4 {where}: {found} {TIME_HINT}")
+        _expressions(m, rep)
         if m.error_queries:
             where, group = m.error_queries[0]
             count = len(m.error_queries)
             rep.warn(f"M5 {where}: {count} error quer{'y' if count == 1 else 'ies'} saved by \"View errors\" in Desktop (query group "
                      f"'{group}'); remove the expressions, their query groups and their names in PBI_QueryOrder "
-                     "(skill power-bi, references/pbip.md)")
+                     "(skill power-bi, references/m-and-dax.md)")
     for r in reports:
         for level, msg in r.findings:
             rep.add(level, msg)
@@ -753,6 +908,48 @@ def check(models: dict, reports: list, rep: Report, base: Path) -> str:
             f"({sum(len(r.pages) for r in reports)} pages, {n_vis} visuals, {n_refs} field references)")
 
 
+def _expressions(m: Model, rep: Report) -> None:
+    """M6 names of DAX variables, M7 a comma after the last step of let: errors that only Desktop had reported, after
+    the agent had read the lesson about them (colleague 8.12.)."""
+    for lang, place, first, text in m.exprs:
+        code = _code(text, lang)
+
+        def at(pos: int) -> str:
+            return f"{place}:{first + code.count(chr(10), 0, pos)}" if first else place
+
+        if lang == "M":
+            for hit in M_COMMA_IN.finditer(code):
+                rep.error(f"M7 {at(hit.start())}: comma after the last step of let, before in; Desktop reports a "
+                          "syntax error: remove it (skill power-bi, references/m-and-dax.md)")
+            continue
+        for hit in VAR_DECL.finditer(code):
+            name = text[hit.start(1):hit.end(1)]
+            word = name.upper()
+            if "\x01" in code[hit.start(1):hit.end(1)] or name[0].isdigit() or \
+                    (name.isascii() and not VAR_NAME.match(name)):
+                problem = "takes letters, digits and _ only, no digit first and no quotes or brackets"
+            elif word in VAR_ERROR:
+                problem = ("is a reserved word; Desktop rejects it (\"incorrect syntax for Name\") and every visual that "
+                           "needs the table or measure fails")
+            elif name.casefold() in m.tables:  # documented as not allowed; Desktop took it in SEQONIS since 9.11.
+                rep.warn(f"M6 {at(hit.start(1))}: VAR {name} has the name of a table of the model, which Microsoft does "
+                         "not allow for a variable (Desktop accepted it in a calculated table); a different name avoids "
+                         "the question (skill power-bi, references/m-and-dax.md)")
+                continue
+            elif word in VAR_WARN:
+                rep.warn(f"M6 {at(hit.start(1))}: VAR {name} may be a reserved word of DAX (as Name, which Desktop "
+                         "rejected); a descriptive name avoids it (skill power-bi, references/m-and-dax.md)")
+                continue
+            elif not name.isascii():
+                rep.warn(f"M6 {at(hit.start(1))}: VAR {name} has letters outside a-z; Microsoft allows a-z, A-Z, 0-9 "
+                         "and _ for a variable")
+                continue
+            else:
+                continue
+            rep.error(f"M6 {at(hit.start(1))}: VAR {name} {problem}: rename it, e.g. a descriptive name such as "
+                      "MaterialName (skill power-bi, references/m-and-dax.md)")
+
+
 def _paths(models: dict, reports: list, rep: Report, base: Path) -> None:
     longest = None
     for d in [*models, *(r.path for r in reports)]:
@@ -789,7 +986,9 @@ def _git(models: dict, reports: list, rep: Report) -> None:
     except ToolError:
         top = ""
     if not top:
-        rep.info("G1 not in a git repository; .pbi/cache.abf and .pbi/localSettings.json not checked")
+        rep.info("G1 not in a git repository: no commit to go back to, and .pbi/cache.abf and .pbi/localSettings.json "
+                 "not checked. If the user wants git: a project (skill intake) or quick mode (ppp init --mode quick "
+                 "--modules power-bi; it moves the PBIP into components/power-bi/, so close Desktop first)")
         return
     root = Path(top)
     for d in dirs:

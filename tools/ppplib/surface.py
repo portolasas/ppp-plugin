@@ -223,6 +223,13 @@ def box(visual: dict, page_color: str, theme: Theme, default_shown: bool = False
     return mix(color or WHITE, page_color, trans), explicit
 
 
+def runtime_box(visual: dict, theme: Theme) -> bool:
+    """Whether the visual's own background colour is decided when the report runs (a measure or a rule): box() then
+    stands in white, which says nothing about it (colleague 8.12.: a traffic light coloured by a measure)."""
+    own = _props((visual.get("visual") or {}).get("visualContainerObjects"), "background")
+    return "color" in own and bool(_value(own, "show", True)) and theme.color(own.get("color")) is None
+
+
 # text that a visual writes: (object, colour property, object and property of its own fill or None for the box)
 TEXTS = [("categoryAxis", "labelColor", None), ("categoryAxis", "titleColor", None), ("valueAxis", "labelColor", None),
          ("valueAxis", "titleColor", None), ("legend", "labelColor", None),
@@ -256,6 +263,8 @@ def text_colors(visual: dict, theme: Theme) -> list:
         if fill:
             fp = _props(objs, fill[0])
             own = theme.color(fp.get(fill[1])) if fill[1] in fp else None
+            if fill[1] in fp and own is None:  # its own fill comes from a measure: decided when the report runs
+                continue
         out.append((f"{obj}.{key}", c, own))
     if v.get("visualType") == "textbox":
         for entry in objs.get("general") or []:

@@ -20,6 +20,7 @@ Status per statement: **[B]** observed in the tenant, **[D]** documentation, not
 | Topic | File |
 |---|---|
 | PBIP: folders, TMDL and PBIR rules, external editing, pitfalls | [references/pbip.md](references/pbip.md) |
+| M and DAX: errors only Desktop reports (variable names, commas, row errors after a refresh), what `ppp pbi check` does not see | [references/m-and-dax.md](references/m-and-dax.md) |
 | Sources, refresh, embedding, licences, tests | [references/reports.md](references/reports.md) |
 | Design: brand theme, choice between standard and custom visual, the optional plugin bi-deneb | [references/design.md](references/design.md) |
 | Time: UTC, conversion Europe/Berlin, shifts, data state | [references/time.md](references/time.md) |

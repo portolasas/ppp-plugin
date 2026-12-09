@@ -2,6 +2,13 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.7 (2026-12-09)
+- ppp pbi check M6: Namen von DAX-Variablen (Zeichen und die reservierten Wörter Name, VAR, RETURN als Fehler; Tabellennamen und vermutlich reservierte Wörter als Warnung), nur in DAX-Ausdrücken ohne Kommentare und Texte
+- ppp pbi check M7: Komma nach dem letzten Schritt von let vor in (M); R16: queryState nur mit Rollen samt projections, unbekannte Schlüssel unter visual.query als Warnung
+- ppp pbi check: die Ergebniszeile sagt ohne Fehler, dass die Prüfung statisch ist; G1 ohne git nennt Projekt oder Schnellmodus; R14 und R15 lassen eine Farbe aus einer Kennzahl aus
+- ppp pbi und ppp canvas ohne Pfad außerhalb eines Projekts: der aktuelle Ordner, drei Ebenen tief, nicht im Home-Ordner (statt Nothing found at None); ein ungültiges --project und die alte Kopie nach ppp move geben einen Fehler, statt still zurückzufallen
+- Skill power-bi: neue Referenz m-and-dax.md (Fehler, die nur Desktop meldet; dorthin die Zeilenfehler nach einer Aktualisierung aus pbip.md), pbip.md mit queryState
+
 ## 0.34.6 (2026-12-09)
 - ppp new lesson außerhalb eines Projekts: die Lesson kommt nach ~/.ppp/lessons/, der Text als Optionen (--observation, --rule, --evidence, --validity, --tags)
 - ppp feedback nimmt Lessons ohne Projekt (mit Kennung und Titel gezeigt, danach in sent/) und eine Beschreibung mit, in der ZIP unter notes/; 0 schickt beides ohne Chats; in die Mail ein Auszug
