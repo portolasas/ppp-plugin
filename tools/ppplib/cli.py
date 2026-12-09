@@ -678,6 +678,12 @@ def cmd_setup(a) -> int:
             return 0
         print("\n".join(deps.models_step()))
         return 0
+    if (a.vscode or a.install) and sys.platform == "win32" and not agent.recorded_python():
+        # fill the gap only: a Python recorded before stays, it may hold the packages (review 9.12.)
+        python = agent.record_python()
+        if python:
+            agent.write_tool_call()
+            print(f"Python for the VS Code hooks and the tool call: {python} (kept in {agent.PYTHON_FILE})", flush=True)
     if a.vscode:
         lines, ok = deps.setup_vscode()
         print("\n".join(lines), flush=True)

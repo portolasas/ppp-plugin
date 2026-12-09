@@ -2,6 +2,12 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.5 (2026-12-09)
+- Einrichtung (Skill setup, ppp setup): Findet ppp kein Python, fragt der Agent einmal nach dem Pfad und hält es mit ppp setup fest; --install und --vscode halten ein fehlendes Python fest, ein festgehaltenes bleibt
+- ppp setup --check nennt ppp version mit update und dem Weg zu einem neueren Release, auch außerhalb eines Projekts
+- ppp setup --check nennt einen Hinweis, wenn die letzte Sitzung ein GPT-Modell mit großem Kontext lief (Anfragen über 272K kosten das Doppelte); die Zeile bleibt ok
+- Skill setup: jede Lücke einmal je Chat mit ihrem Schritt, auch bei anderem Anliegen; Schritte in VS Code auf einer Karte, die der Nutzer klickt
+
 ## 0.34.4 (2026-12-09)
 - Einstiegskarte: „Tools only“ steht auf der Karte als nicht empfohlen gekennzeichnet und mit seinen Kosten; Beschriftungen in der Sprache des Nutzers (Einstiegsprobe mit 0.34.3; SCHNELLMODUS SM-15)
 

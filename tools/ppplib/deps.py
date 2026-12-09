@@ -180,10 +180,14 @@ def parts() -> list[Part]:
         recorded = agent.recorded_python()
         on_path = shutil.which("python")
         on_path = on_path if on_path and not agent._store_stub(on_path) else None
+        # with VS Code the card of ppp setup --vscode records it (report: --vscode sets); a Python named in the chat
+        # is recorded at once by ppp setup run with it (skill setup; colleague 1.12.: five times named, never recorded)
         found.append(Part("Python of the VS Code hooks", "the rules of ppp in VS Code", bool(recorded or on_path),
                           f"{recorded} (from {agent.PYTHON_FILE})" if recorded else
                           f"{on_path} on PATH" if on_path else
+                          "none recorded and none on PATH: ppp setup --vscode records this Python" if _vscode_here() else
                           "none recorded and none on PATH: run ppp setup once with this Python"))
+    found.append(version_part())
     if RUNTIME_SETTINGS.parent.is_dir():  # the Copilot runtime of VS Code is there (not with Claude Code alone)
         found.append(runtime_part())
         found.append(hooks_part())
@@ -221,6 +225,72 @@ def parts() -> list[Part]:
 
 
 RUNTIME_SETTINGS = Path.home() / ".copilot" / "settings.json"
+SESSION_STATE = Path.home() / ".copilot" / "session-state"
+VERSION_NAME = "ppp version"
+
+
+def _vscode_here() -> bool:
+    from . import vscode
+    return RUNTIME_SETTINGS.parent.is_dir() or vscode.user_settings().parent.is_dir()
+
+
+def version_part(latest=None, plugin: Path | None = None) -> Part:
+    """The version of this copy of ppp beside the newest release, with the way to update it (agent.update_way). A clone
+    is pulled by ppp check, so here it only names its version; silent offline and with PPP_NO_FETCH=1 (tests). Reason:
+    on 1.12. a colleague asked to update ppp outside a project, where ppp check does not run; the agent searched the web
+    and the source of VS Code and clicked through VS Code by computer use."""
+    from . import VERSION, agent
+    plugin = plugin or agent.PLUGIN
+    if (plugin.parent / ".git").exists():
+        return Part(VERSION_NAME, "the newest release of ppp", True, f"{VERSION}, a clone: ppp check pulls it")
+    if latest is None:
+        latest = None if os.environ.get("PPP_NO_FETCH") or not shutil.which("git") else agent.latest_release
+    newest = latest(5) if latest else None
+    if not newest:
+        return Part(VERSION_NAME, "the newest release of ppp", True, f"{VERSION} (newest release not reachable)")
+    if agent._semver(newest) <= agent._semver(VERSION):
+        return Part(VERSION_NAME, "the newest release of ppp", True, f"{VERSION}, the newest release")
+    return Part(VERSION_NAME, "the newest release of ppp", False,
+                f"{VERSION} here, {newest} released: {agent.update_way(plugin)}")
+
+
+def last_session_context(root: Path | None = None) -> tuple[str, str, str] | None:
+    """(session, model, contextTier) of the newest session of the Agents view or Copilot CLI, from its events.jsonl:
+    the start and the last change of model. The model picker keeps the context size per model outside
+    ~/.copilot/settings.json: on 2.12. a session started with long_context while that file had no contextTier at all."""
+    root = root or SESSION_STATE
+    try:
+        logs = sorted(root.glob("*/events.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True)
+    except OSError:
+        return None
+    for log in logs[:1]:
+        model = tier = None
+        try:
+            with log.open(encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if '"session.start"' not in line and '"session.model_change"' not in line:
+                        continue
+                    try:
+                        data = json.loads(line).get("data") or {}
+                    except ValueError:
+                        continue
+                    model = data.get("newModel") or data.get("selectedModel") or model
+                    tier = data.get("contextTier") or tier
+        except OSError:
+            return None
+        if model and tier:
+            return log.parent.name, str(model), str(tier)
+    return None
+
+
+def context_note(root: Path | None = None) -> str:
+    """A note when the newest session ran a GPT model with the large context: requests above 272K cost double. The
+    user's choice stays (LEITPLANKEN L-1); the colleague's sessions of 2.–8.12. ran so, about 28 % of their cost."""
+    last = last_session_context(root)
+    if not last or last[2] == "default" or "gpt" not in last[1].lower():
+        return ""
+    return (f"; the last session ({last[0][:8]}) ran {last[1]} with contextTier {last[2]}: requests above 272K cost "
+            "double, ppp recommends 272K in the model picker")
 MARKETPLACE_REPO = "portolasas/ppp-plugin"
 FORMER_REPOS = {"portolasas/bi-design"}  # replaced by bi-design in this marketplace (0.27.0): its copy would show twice
 # The Copilot runtime, which runs the Agents view, takes the model of a new session from its own settings; the Agents
@@ -366,9 +436,10 @@ def runtime_part(path: Path | None = None) -> Part:
         if repo in FORMER_REPOS:
             wrong.append(f"former marketplace {repo}" + (": uninstall its plugins first (Customizations)"
                                                          if _in_use(data, name, path) else ""))
+    note = context_note(path.parent / "session-state")
     if wrong:
-        return Part(NAME, SERVES, False, ", ".join(wrong) + " (ppp setup --vscode)")
-    return Part(NAME, SERVES, True, ", ".join(f"{k} {data[k]}" for k in RUNTIME_WANTED))
+        return Part(NAME, SERVES, False, ", ".join(wrong) + " (ppp setup --vscode)" + note)
+    return Part(NAME, SERVES, True, ", ".join(f"{k} {data[k]}" for k in RUNTIME_WANTED) + note)
 
 
 def write_runtime(path: Path | None = None) -> list[str]:
@@ -508,14 +579,16 @@ def setup_vscode(run=subprocess.run) -> tuple[list[str], bool]:
 def report(found: list[Part]) -> list[str]:
     lines = []
     for p in found:
-        state = "ok" if p.ok else ("MISSING" if p.required else "missing")
+        # a newer release is no missing part: its line says update and names the way, RESULT leaves it out
+        state = "ok" if p.ok else "update" if p.name == VERSION_NAME else ("MISSING" if p.required else "missing")
         how = p.detail
         if not p.ok and (p.package or p.ffmpeg):
             how = "ppp setup --install"
         lines.append(f"  {state:8} {p.name:28} {p.serves}" + (f"  ({how})" if how else ""))
     required = [p.name for p in found if p.required and not p.ok]
     installable = [p.name for p in found if not p.ok and (p.package or p.ffmpeg)]
-    other = [p.name for p in found if not p.ok and not p.required and not (p.package or p.ffmpeg)]
+    other = [p.name for p in found if not p.ok and not p.required and not (p.package or p.ffmpeg)
+             and p.name != VERSION_NAME]
     vscode = [p.name for p in found if not p.ok and "ppp setup --vscode" in p.detail]
     if required:
         lines.append(f"RESULT: incomplete, required: {', '.join(required)}")
