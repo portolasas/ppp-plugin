@@ -12,6 +12,10 @@
 - A value changed in the UI took effect after switching the flow off and on [B]; whether it works without that is [O].
 - A site address that should move between environments is an environment variable, not fixed text (ANFORDERUNGEN T8).
 
+## Schedule
+- A Recurrence without `timeZone` runs in UTC: 06:00 means 07:00 or 08:00 in Berlin. Set `timeZone` to `W. Europe Standard Time` and a `startTime` without offset; the run then follows summer time. [D]
+- Days in the flow ("yesterday", "this week") come from `convertTimeZone(utcNow(), 'UTC', 'W. Europe Standard Time')`, not from `utcNow()`. [D]
+
 ## SharePoint triggers
 - Notifications only on a real change [B] (PA-20260927-MAC-02): trigger condition on the target status and a set key, plus `Get changes for an item or a file (properties only)` with the trigger window tokens; the side effect (e.g. a Teams card) runs only when `ColumnHasChanged` holds for the relevant key. This prevents duplicates on later edits.
 - "When a file is created (properties only)" (`GetOnNewFileItems`) gives `ID`, `{IsFolder}`, `{Path}`, `{FullPath}`, `{FilenameWithExtension}`, `{Identifier}`, `{Link}`. [B]

@@ -28,7 +28,7 @@ background, scrolling, buttons, signals for interaction, the advanced cross-filt
   in Desktop: keep the conversion to local time in the model and let the user compare one known value. [O]
 - **Size:** the signal `denebContainer` (`width`, `height`, scroll values). Vega-Lite: leave `width` and `height`
   out, Deneb sets `"container"`. Vega: leave them out, Deneb stamps the container size as numbers; `"autosize":
-  "none"`, `"padding": 0`, layout from `W = max(…, denebContainer.width)` (the SEQONIS timeline in Desktop [B]). No
+  "none"`, `"padding": 0`, layout from `W = max(…, denebContainer.width)` (a timeline in Desktop [B]). No
   signals named `width`/`height`: Deneb then stamps nothing [S]. A new size is a new embed [S]. Fixed sizes: D5, P3.
 - **Measures** arrive on every row. A value that is one number for the whole visual (a window start, "now") is
   written as `CALCULATE(…, ALLSELECTED())` in DAX and reduced with an `aggregate` in the specification. [B]

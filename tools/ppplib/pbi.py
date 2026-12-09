@@ -1,20 +1,24 @@
 """Power BI as PBIP (PLUGIN PL-22): list the semantic model (TMDL or model.bim) and the report (PBIR or PBIR-Legacy)
-compactly, and check both before the user opens them in Power BI Desktop. Standard library only; reads no row data.
+compactly, show one object with its text, what it uses and what uses it, and check both before the user opens them in
+Power BI Desktop. Standard library only; reads no row data (rows embedded in the model show as their length).
 
 Findings: M1 indent, M2 unquoted name, M3 relationship column, M4 time function, M5 error queries, M6 name of a DAX
-variable, M7 comma before in; R1 JSON, R2 BOM, R3 $schema, R4 name, R5 pageBinding, R6 filter name, R7 field reference,
-R8 page order, R9 legacy format, R10 no custom theme, R11 Deneb visuals, R12 group or interaction that is not on the
-page, R13 pages of one report on a light and on a dark background, R14 the box of a visual against its page, R15 text
-against its background, R16 visual.query against its schema; G1 data files and git; P1 path length.
+variable, M7 comma before in; R1 JSON, R2 BOM, R3 $schema, R4 name, R5 pageBinding, R6 filter name, R7 field reference
+(also in formatting), R8 page order, R9 legacy format, R10 no custom theme, R11 Deneb visuals, R12 group or
+interaction that is not on the page, R13 pages of one report on a light and on a dark background, R14 the box of a
+visual against its page, R15 text against its background, R16 visual.query against its schema; G1 data files and git;
+P1 path length.
 
 The check is static (0.34.7): names, structure and bindings. Desktop still loads the model, evaluates M and DAX and
 draws the visuals; M6, M7 and R16 catch three errors that only Desktop had reported (colleague 1.12. and 8.12.).
 """
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,11 +61,27 @@ VAR_WARN = {"DEFINE", "EVALUATE", "ORDER", "BY", "START", "AT", "MEASURE", "TABL
 M_COMMA_IN = re.compile(r",\s*\bin\b")   # M is case-sensitive: the keyword is in, never DAX IN
 # TMDL lines that start an expression: the object (or property) and the language of its text
 DAX_OBJECTS = {"measure", "column", "calculationItem", "function", "tablePermission"}
+# ppp pbi show: the objects it finds by name and the properties it prints
+SHOWN = {"table", "column", "measure", "partition", "expression", "calculationItem", "function", "hierarchy"}
+PROPS = ("dataType", "formatString", "displayFolder", "isHidden", "sortByColumn", "summarizeBy", "sourceColumn",
+         "dataCategory", "mode")
 EXPR_PROP = re.compile(r"^(source|formatStringDefinition|detailRowsDefinition)\s*=\s*(.*)$")
 # R16: what visual.query holds (schema visualConfiguration 2.8.0) and where keys written into queryState belong
 QUERY_KEYS = {"queryState", "sortDefinition", "options", "isDrillDisabled"}
 HOME = {"visualContainerObjects": "visual", "objects": "visual", "sortDefinition": "visual.query",
         "options": "visual.query", "isDrillDisabled": "visual.query"}
+
+
+@dataclass
+class Obj:
+    """An object of the model for ppp pbi show: its place, its DAX or M text and the properties it declares."""
+    kind: str          # table, column, measure, partition, expression, calculationItem, function, hierarchy
+    table: str         # owning table; '' for an object of the model
+    name: str
+    where: str         # file:line in TMDL, a place in model.bim or reportExtensions.json
+    lang: str = ""     # "M" or "DAX" when text is set
+    text: str = ""
+    props: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -86,6 +106,7 @@ class Model:
     texts: list = field(default_factory=list)        # (where, text) for the time rule, without auto date tables
     error_queries: list = field(default_factory=list)  # (where, query group) per query that "View errors" left
     exprs: list = field(default_factory=list)        # ("M" | "DAX", file or place, first line or None, text)
+    objects: list = field(default_factory=list)      # Obj, in file order
     findings: list = field(default_factory=list)     # (level, message)
 
 
@@ -96,6 +117,7 @@ class Visual:
     title: str
     refs: list
     where: str
+    fmt: list = field(default_factory=list)          # references in objects and visualContainerObjects (formatting)
 
 
 @dataclass
@@ -118,6 +140,7 @@ class ReportDef:
     filters: list = field(default_factory=list)
     bookmarks: list = field(default_factory=list)    # (name, refs, where)
     extension: dict = field(default_factory=dict)    # casefold entity -> {casefold measure}
+    measures: list = field(default_factory=list)     # Obj of the report-level measures
     findings: list = field(default_factory=list)
     theme: str | None = None                         # name of the custom theme, '' for none; None: report.json not read
     backgrounds: list = field(default_factory=list)  # (page display name, colour the page shows)
@@ -258,6 +281,7 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
     auto = fence = False
     expr = None         # the expression being read: [language, first line, depth of its line, lines]
     part = ""           # kind of the current partition: m, calculated, …
+    cur, cur_depth, doc = None, 0, []  # the object properties belong to (ppp pbi show), its depth, /// lines before it
     for no, raw in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
         where = f"{rel}:{no}"
         tabs = len(raw) - len(raw.lstrip("\t"))
@@ -265,10 +289,13 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
             if fence or not raw.strip() or tabs > expr[2] + 1:
                 expr[3].append(raw)
             else:
-                model.exprs.append((expr[0], rel, expr[1], "\n".join(expr[3])))
+                _close(model, expr, rel)
                 expr = None
         if expr is None and not fence and not auto:
             expr = _opening(raw.strip(), tabs, top, part, no)
+            prop = EXPR_PROP.match(raw.strip())
+            if expr is not None and prop and cur is not None:
+                expr.append((cur, prop.group(1)))
         d = DECL.match(raw.strip())
         if d and d.group(1) == "partition":
             part = tmdl_name(d.group(2))[1].lstrip("=").strip().casefold()
@@ -281,7 +308,10 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
                 table.sources.update(SOURCES.findall(raw))
             continue
         text = raw.strip()
-        if not text or text.startswith("///"):
+        if text.startswith("///"):
+            doc.append(text[3:].strip())
+            continue
+        if not text:
             continue
         lead = raw[:len(raw) - len(raw.lstrip(" \t"))]
         depth = len(lead) - len(lead.lstrip("\t"))  # spaces after the tabs belong to M or DAX text
@@ -316,7 +346,15 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
                     obj = (name, set())
                     model.expressions.append(obj)
                     obj[1].update(SOURCES.findall(rest))
+                cur = None if auto or kw not in SHOWN else _object(model, kw, "", name, where, doc, expr, no)
+                cur_depth, doc = 0, []
                 continue
+            if kw in SHOWN and table is not None and not auto:
+                cur, cur_depth, doc = _object(model, kw, table.name, name, where, doc, expr, no), depth, []
+                if kw == "partition":
+                    cur.props["type"] = rest.lstrip("=").strip()
+            elif kw != "level":
+                cur, doc = None, []
             if kw == "column":
                 table.columns[name.casefold()] = name
                 if rest.startswith("="):
@@ -336,6 +374,11 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
             if depth == 1:
                 obj = kw
             continue
+        if cur is not None and depth == cur_depth + 1 and not EXPR_PROP.match(text):
+            key, sep, value = text.partition(":")
+            if key.strip() in PROPS:
+                cur.props[key.strip()] = value.strip() if sep else "true"
+        doc = []
         if top == "relationship" and isinstance(obj, dict) and depth == 1 and ":" in text:
             key, value = text.split(":", 1)
             obj[key.strip()] = value.strip()
@@ -344,7 +387,28 @@ def _tmdl(model: Model, f: Path, rel: str) -> None:
         elif top == "table" and table is not None and obj == "partition":
             table.sources.update(SOURCES.findall(text))
     if expr is not None:
-        model.exprs.append((expr[0], rel, expr[1], "\n".join(expr[3])))
+        _close(model, expr, rel)
+
+
+def _object(model: Model, kind: str, table: str, name: str, where: str, doc: list, expr, no: int) -> Obj:
+    """A new object for ppp pbi show; the expression its declaration line opens belongs to it."""
+    o = Obj(kind, table, name, where, props={"description": " ".join(doc)} if doc else {})
+    model.objects.append(o)
+    if expr is not None and expr[1] == no and len(expr) == 4:
+        expr.append((o, None))
+    return o
+
+
+def _close(model: Model, expr: list, rel: str) -> None:
+    """The end of a TMDL expression: for the checks, and as the text of its object or a property of it."""
+    text = "\n".join(expr[3])
+    model.exprs.append((expr[0], rel, expr[1], text))
+    if len(expr) > 4:
+        o, prop = expr[4]
+        if prop in (None, "source"):
+            o.lang, o.text = expr[0], text
+        else:
+            o.props[prop] = text
 
 
 def _opening(text: str, tabs: int, top: str, part: str, no: int) -> list | None:
@@ -368,9 +432,10 @@ def _opening(text: str, tabs: int, top: str, part: str, no: int) -> list | None:
     return None
 
 
-def _code(text: str, lang: str) -> str:
+def _code(text: str, lang: str, keep: bool = False) -> str:
     """The text with comments and strings blanked, quoted names and brackets (DAX) masked with \\x01; same length and
-    line breaks, so a position in it is the position in the text."""
+    line breaks, so a position in it is the position in the text. keep leaves names in quotes and brackets and the
+    #"…" names of M as they are (ppp pbi show reads them)."""
     out = list(text)
     i, n = 0, len(text)
     while i < n:
@@ -395,6 +460,9 @@ def _code(text: str, lang: str) -> str:
                 end += 1
             end = min(end + 1, n)
             fill = " " if c == '"' else "\x01"
+            if keep and (c != '"' or lang == "M" and text[i - 1:i] == "#"):
+                i = end
+                continue
         else:
             i += 1
             continue
@@ -412,14 +480,30 @@ def _bim(model: Model, f: Path, rel: str) -> None:
     def text(value) -> str:
         return "\n".join(value) if isinstance(value, list) else str(value or "")
 
+    def add(kind: str, table: str, data: dict, where: str, lang: str = "") -> Obj:
+        o = Obj(kind, table, data.get("name", ""), where, lang, text(data.get("expression")) if lang else "",
+                {k: str(data[k]).lower() if isinstance(data[k], bool) else str(data[k]) for k in PROPS if k in data})
+        if data.get("description"):
+            o.props["description"] = text(data["description"])
+        definition = (data.get("formatStringDefinition") or {}).get("expression")
+        if definition:
+            o.props["formatStringDefinition"] = text(definition)
+        model.objects.append(o)
+        return o
+
     for t in m.get("tables") or []:
         name = t.get("name", "")
         table = model.tables.setdefault(name.casefold(), Table(name, f"{rel} table {name}"))
         auto = bool(AUTO_DATE.match(name))
+        if not auto:
+            add("table", "", t, f"{rel} table {name}")
         for c in t.get("columns") or []:
             if c.get("type") == "rowNumber":
                 continue
             table.columns[c.get("name", "").casefold()] = c.get("name", "")
+            if not auto:
+                add("column", name, c, f"{rel} table {name} column {c.get('name')}",
+                    "DAX" if c.get("type") == "calculated" else "")
             if c.get("type") == "calculated":
                 table.calculated.append(c.get("name", ""))
                 if not auto:
@@ -427,6 +511,7 @@ def _bim(model: Model, f: Path, rel: str) -> None:
                     model.exprs.append(("DAX", f"{rel} table {name} column {c.get('name')}", None, text(c.get("expression"))))
         for ms in t.get("measures") or []:
             table.measures[ms.get("name", "").casefold()] = ms.get("name", "")
+            add("measure", name, ms, f"{rel} table {name} measure {ms.get('name')}", "DAX")
             model.texts.append((f"{rel} table {name} measure {ms.get('name')}", text(ms.get("expression"))))
             model.exprs.append(("DAX", f"{rel} table {name} measure {ms.get('name')}", None, text(ms.get("expression"))))
         for h in t.get("hierarchies") or []:
@@ -440,11 +525,14 @@ def _bim(model: Model, f: Path, rel: str) -> None:
             if not auto:
                 model.texts.append((f"{rel} table {name} partition {p.get('name')}", body))
                 lang = {"m": "M", "calculated": "DAX"}.get(str(src.get("type", "")).casefold())
+                o = add("partition", name, p, f"{rel} table {name} partition {p.get('name')}", lang or "")
+                o.text, o.props["type"] = body, str(src.get("type", ""))
                 if lang:
                     model.exprs.append((lang, f"{rel} table {name} partition {p.get('name')}", None, body))
         if t.get("calculationGroup"):
             table.kind = "calculationGroup"
             for item in (t.get("calculationGroup") or {}).get("calculationItems") or []:
+                add("calculationItem", name, item, f"{rel} table {name} calculationItem {item.get('name')}", "DAX")
                 model.exprs.append(("DAX", f"{rel} table {name} calculationItem {item.get('name')}", None,
                                     text(item.get("expression"))))
     for r in m.get("relationships") or []:
@@ -458,6 +546,7 @@ def _bim(model: Model, f: Path, rel: str) -> None:
     for e in m.get("expressions") or []:
         body = text(e.get("expression"))
         model.expressions.append((e.get("name", ""), set(SOURCES.findall(body))))
+        add("expression", "", e, f"{rel} expression {e.get('name')}", "M" if str(e.get("kind", "m")).casefold() == "m" else "")
         model.texts.append((f"{rel} expression {e.get('name')}", body))
         if str(e.get("kind", "m")).casefold() == "m":
             model.exprs.append(("M", f"{rel} expression {e.get('name')}", None, body))
@@ -522,10 +611,14 @@ def _pbir(rep: ReportDef, definition: Path, base: Path) -> None:
         rep.theme = str(theme.get("name") or "unnamed") if isinstance(theme, dict) else ""
     ext = definition / "reportExtensions.json"
     if ext.is_file():
-        data, _ = load(ext)
+        data, ewhere = load(ext)
         for ent in (data or {}).get("entities") or []:
             rep.extension.setdefault(ent.get("name", "").casefold(), set()).update(
                 m.get("name", "").casefold() for m in ent.get("measures") or [])
+            for m in ent.get("measures") or []:
+                rep.measures.append(Obj("measure", ent.get("name", ""), m.get("name", ""), f"{ewhere} (report measure)",
+                                        "DAX", str(m.get("expression") or ""),
+                                        {k: str(m[k]) for k in ("formatString", "dataType") if k in m}))
     pages_dir = definition / "pages"
     order = []
     if (pages_dir / "pages.json").is_file():
@@ -578,7 +671,13 @@ def _pbir(rep: ReportDef, definition: Path, base: Path) -> None:
             _query(visual.get("query"), vwhere, rep)
             kind = visual.get("visualType") or ("group" if "visualGroup" in vdata else "?")
             found = refs(visual.get("query")) + _filters(vdata.get("filterConfig"), vwhere, rep.findings)
-            page.visuals.append(Visual(vf.name, kind, _title(visual.get("visualContainerObjects")), _unique(found), vwhere))
+            # conditional formatting: a missing field breaks the visual; a selector of a data point that names a
+            # removed table is a leftover Desktop ignores (seen in a project: colours per category), so only the properties
+            fmt = refs([e.get("properties") for objs in (visual.get("objects"), visual.get("visualContainerObjects"))
+                        if isinstance(objs, dict) for entries in objs.values() if isinstance(entries, list)
+                        for e in entries if isinstance(e, dict)])
+            page.visuals.append(Visual(vf.name, kind, _title(visual.get("visualContainerObjects")), _unique(found), vwhere,
+                                       _unique(fmt)))
             _background(rep, vdata, kind, page_color, theme, vwhere)
         names = {v.name for v in page.visuals}
         for name, group, vwhere in parents:
@@ -629,7 +728,7 @@ def _query(query, vwhere: str, rep: ReportDef) -> None:
 def _background(rep: ReportDef, vdata: dict, kind: str, page_color: str, theme, vwhere: str) -> None:
     """R14 a box of the other kind than its page (a white visual on a dark green page), R15 text that does not stand
     on its background (its own fill, else the box). Without its own background a visual shows the box of the theme;
-    the base themes of Desktop draw it white and opaque except for BOXLESS (a Deneb visual on a dark page: Seqonis
+    the base themes of Desktop draw it white and opaque except for BOXLESS (a Deneb visual on a dark page in a project,
     17.11.)."""
     if kind in ("group", "?") or vdata.get("isHidden"):
         return
@@ -813,6 +912,249 @@ def listing(models: dict, reports: list, base: Path) -> list[str]:
     return out
 
 
+# ------------------------------------------------------------------ show
+REF = re.compile(r"(?:'((?:[^']|'')+)'|([A-Za-z_]\w*))?[ \t]*\[((?:[^\]]|\]\])+)\]")
+WORD = re.compile(r"'((?:[^']|'')+)'|\b([A-Za-z_]\w*)\b")
+M_WORD = re.compile(r'#"((?:[^"]|"")+)"|(?<![\w.#"])([A-Za-z_][\w.]*)')
+M_STEP = re.compile(r'^\s*(?:#"((?:[^"]|"")+)"|([A-Za-z_][\w.]*))\s*=(?!=)', re.M)
+QUERY = re.compile(r"^(?:'((?:[^']|'')+)'|([^\[\]']*?))\s*\[((?:[^\]]|\]\])+)\]$")
+LOOKUP = ("table", "expression", "measure", "column", "hierarchy", "calculationItem", "function")
+
+
+def _q(kind: str, table: str, name: str) -> str:
+    t = "'" + table.replace("'", "''") + "'"
+    if kind == "table":
+        return "'" + name.replace("'", "''") + "'"
+    if kind in ("expression", "function"):
+        return name
+    return f"{t}[{name.replace(']', ']]')}]" if table else f"[{name.replace(']', ']]')}]"
+
+
+def _embedded(text: str) -> str:
+    """Rows of data inside the model text (Enter data, DATATABLE, #table) as their length only: the agent reads no rows."""
+    text = re.sub(r'(Binary\.FromText\(\s*")([^"]{60,})(")', lambda m: f"{m.group(1)}<embedded data, {len(m.group(2))} "
+                  f"characters>{m.group(3)}", text)
+    out, i = [], 0
+    for hit in re.finditer(r"\bDATATABLE\s*\(|#table\s*\(", text, re.I):
+        if hit.start() < i:
+            continue
+        depth, k, quote = 1, hit.end(), False
+        while k < len(text) and depth:
+            c = text[k]
+            quote = not quote if c == '"' else quote
+            if not quote:
+                depth += {"(": 1, ")": -1}.get(c, 0)
+            k += 1
+        if k - hit.end() > 200:
+            out.append(text[i:hit.end()] + f"<embedded rows, {k - hit.end() - 1} characters>)")
+            i = k
+    return "".join(out) + text[i:]
+
+
+def _body(text: str) -> list:
+    lines = [x for x in text.split("\n") if x.strip() != "```"]
+    first, rest = (lines[0].strip(), lines[1:]) if lines else ("", [])
+    rest = textwrap.dedent("\n".join(rest).expandtabs(4)).split("\n") if rest else []
+    lines = ([first] if first else []) + rest
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return lines
+
+
+def _uses(o: Obj, m: Model, measures: dict) -> set:
+    """(kind, table, name) the text of an object names: measures, columns and tables in DAX, queries and tables in M.
+    measures: casefold measure name -> table, for [Name] without a table."""
+    out: set = set()
+    texts = [(o.lang, o.text), ("DAX", o.props.get("formatStringDefinition", ""))]
+    for lang, text in texts:
+        if not text:
+            continue
+        code = _code(text, lang, keep=True)
+        if lang == "DAX":
+            local = {x.casefold() for x in VAR_DECL.findall(code)}
+            rest = list(code)
+            for hit in REF.finditer(code):
+                table = (hit.group(1) or "").replace("''", "'") or hit.group(2) or ""
+                name = hit.group(3).replace("]]", "]")
+                if table:
+                    t = m.tables.get(table.casefold())
+                    if t is not None:
+                        out.add(("measure" if name.casefold() in t.measures else "column", t.name, name))
+                elif name.casefold() in measures:
+                    out.add(("measure", measures[name.casefold()], name))
+                elif o.kind != "partition" and o.table and \
+                        name.casefold() in getattr(m.tables.get(o.table.casefold()), "columns", {}):
+                    out.add(("column", o.table, name))
+                rest[hit.start():hit.end()] = " " * (hit.end() - hit.start())
+            rest = "".join(rest)
+            for hit in WORD.finditer(rest):
+                name = (hit.group(1) or "").replace("''", "'") or hit.group(2)
+                if rest[hit.end():].lstrip()[:1] == "(" or (hit.group(2) and name.casefold() in local):
+                    continue
+                t = m.tables.get(name.casefold())
+                if t is not None:
+                    out.add(("table", "", t.name))
+        else:
+            steps = {(a or b).replace('""', '"') for a, b in M_STEP.findall(code)}
+            queries = {n for n, _ in m.expressions}
+            tables = {t.name for t in m.tables.values()}
+            for hit in M_WORD.finditer(code):
+                name = hit.group(1).replace('""', '"') if hit.group(1) else hit.group(2)
+                if name in steps or (name == o.name and o.kind == "expression") or (name == o.table and o.kind == "partition"):
+                    continue
+                if name in queries:
+                    out.add(("expression", "", name))
+                elif name in tables:
+                    out.add(("table", "", name))
+    return out
+
+
+def describe(models: dict, reports: list, query: str, base: Path) -> tuple[list, int]:
+    """ppp pbi show: one object of the model with its text, what it uses and what uses it (lines, exit code)."""
+    found = []  # (model path, model, object, reports on this model)
+    for path, m in models.items():
+        on = [r for r in reports if r.model_path == path]
+        found += [(path, m, o, on) for o in m.objects]
+    found += [(None, models.get(r.model_path), o, [r]) for r in reports for o in r.measures]
+    q = query.strip()
+    hit = QUERY.match(q)
+    if hit:
+        table = (hit.group(1) or "").replace("''", "'") or (hit.group(2) or "").strip()
+        want = [("", table.casefold(), hit.group(3).replace("]]", "]").casefold())]
+    else:
+        plain = q[1:-1].replace("''", "'") if len(q) > 1 and q[0] == q[-1] == "'" else q
+        want = [("plain", "", plain.casefold())] + [("", plain[:i].casefold(), plain[i + 1:].casefold())
+                                                    for i, c in enumerate(plain) if c == "."]
+    cands = []
+    for mode, table, name in want:
+        cands = [x for x in found if x[2].kind in LOOKUP and x[2].name.casefold() == name
+                 and (mode == "plain" or x[2].table.casefold() == table or not table and x[2].table)]
+        if mode == "plain" and any(x[2].kind in ("table", "expression") for x in cands):
+            cands = [x for x in cands if x[2].kind in ("table", "expression")]
+        if mode != "plain" and not table and any(x[2].kind == "measure" for x in cands):
+            cands = [x for x in cands if x[2].kind == "measure"]
+        if cands:
+            break
+    if not cands:
+        names = {_q(x[2].kind, x[2].table, x[2].name): x for x in found if x[2].kind in LOOKUP}
+        close = difflib.get_close_matches(q, names, 5, 0.6) or \
+            [n for n in names if q.casefold().strip("'[]") in n.casefold()][:5]
+        return ([f"Nothing named {q} in {len(models)} model(s)" + (f"; similar: {', '.join(close)}" if close else "")
+                 + ". Names as in ppp pbi list: Table, 'Table'[Column], [Measure]."], 1)
+    if len(cands) > 1:
+        def call(path, o) -> str:
+            pbip = path.with_suffix(".pbip") if path else None
+            where = f' "{_rel(pbip if pbip and pbip.is_file() else path, base)}"' if len({x[0] for x in cands}) > 1 and path else ""
+            return f'  ppp pbi show "{_q(o.kind, o.table, o.name)}"{where}   ({o.kind}, {o.where})'
+        return [f"{len(cands)} objects named {q}; name one:"] + [call(path, o) for path, _, o, _ in cands], 1
+    path, m, o, on = cands[0]
+    return _describe(path, m or Model(Path(".")), o, on, base), 0
+
+
+def _describe(path, m: Model, o: Obj, on: list, base: Path) -> list:
+    measures = {k: t.name for t in m.tables.values() for k in t.measures}
+    for r in on:
+        for x in r.measures:
+            measures.setdefault(x.name.casefold(), x.table)
+    model = f"  (model {_rel(path, base)})" if path else "  (report measure)"
+    out = [f"{o.kind} {_q(o.kind, o.table, o.name)}  {o.where}{model}"]
+    props = [("hidden" if k == "isHidden" else f"{k}: {o.props[k]}") for k in PROPS if k in o.props and o.props[k] != "false"]
+    if o.kind == "partition" and o.props.get("type"):
+        props.insert(0, f"type: {o.props['type']}")
+    if props:
+        out.append("; ".join(props))
+    if o.props.get("description"):
+        out.append(f"description: {o.props['description']}")
+    target = (o.kind, o.table.casefold(), o.name.casefold())
+    if o.kind == "table":
+        t = m.tables.get(o.name.casefold())
+        parts = [x for x in m.objects if x.kind == "partition" and x.table == o.name]
+        for p in parts:
+            out.append(f"partition {p.name} [{p.props.get('type', '')}{', ' + p.props['mode'] if p.props.get('mode') else ''}]"
+                       + (f" {p.lang}:" if p.text else ""))
+            out += ["  " + x for x in _body(_embedded(p.text))]
+        cols = [x for x in m.objects if x.kind == "column" and x.table == o.name]
+        if cols:
+            out.append(f"columns({len(cols)}): " + ", ".join(
+                c.name + (f" ({c.props['dataType']})" if c.props.get("dataType") else "") + (" = DAX" if c.text else "")
+                for c in cols))
+        if t is not None and t.measures:
+            out.append(f"measures({len(t.measures)}): {', '.join(t.measures.values())}")
+        if t is not None and t.hierarchies:
+            out.append("hierarchies: " + ", ".join(n for n, _ in t.hierarchies.values()))
+        for r in m.relationships:
+            ends = [qualified(r.get(k, "")) for k in ("fromColumn", "toColumn")]
+            if any(e[0].casefold() == o.name.casefold() for e in ends) and not any(AUTO_DATE.match(e[0]) for e in ends):
+                out.append(f"rel {ends[0][0]}.{ends[0][1]} -> {ends[1][0]}.{ends[1][1]} "
+                           f"{r.get('fromCardinality', 'many')}:{r.get('toCardinality', 'one')}"
+                           + (", both" if r.get("crossFilteringBehavior") == "bothDirections" else "")
+                           + (", inactive" if str(r.get("isActive", "true")).lower() == "false" else ""))
+    elif o.text:
+        out.append(f"{o.lang}:")
+        out += ["  " + x for x in _body(_embedded(o.text))]
+    if o.props.get("formatStringDefinition"):
+        out.append("format string (DAX):")
+        out += ["  " + x for x in _body(o.props["formatStringDefinition"])]
+    uses = _uses(o, m, measures)
+    if o.kind == "table":
+        for p in (x for x in m.objects if x.kind == "partition" and x.table == o.name):
+            uses |= _uses(p, m, measures)
+    if uses:
+        out.append("uses: " + ", ".join(sorted(_q(*u) for u in uses)))
+    users: dict = {}
+    for x in m.objects + [x for r in on for x in r.measures]:
+        if x is o or (o.kind == "table" and x.table == o.name):
+            continue
+        got = _uses(x, m, measures)
+        hit = any((k, t.casefold(), n.casefold()) == target for k, t, n in got) if o.kind != "table" else \
+            any(k == "table" and n.casefold() == o.name.casefold() or t.casefold() == o.name.casefold() for k, t, n in got)
+        if hit:
+            label = f"'{x.table}' (partition {x.name})" if x.kind == "partition" else _q(x.kind, x.table, x.name)
+            users.setdefault("calculated tables and queries" if x.kind == "partition" else f"{x.kind}s", []).append(
+                f"{label} ({x.where})")
+    if o.kind == "column":
+        for r in m.relationships:
+            ends = [qualified(r.get(k, "")) for k in ("fromColumn", "toColumn")]
+            if any(t.casefold() == o.table.casefold() and c.casefold() == o.name.casefold() for t, c in ends) and \
+                    not any(AUTO_DATE.match(t) for t, _ in ends):
+                users.setdefault("relationships", []).append(f"{r.get('fromColumn')} -> {r.get('toColumn')}")
+        for x in m.objects:
+            if x.kind == "column" and x.table == o.table and x.props.get("sortByColumn", "").strip("'").casefold() == o.name.casefold():
+                users.setdefault("sort by", []).append(_q("column", x.table, x.name))
+
+    def match(ref) -> bool:
+        kind, ent, prop, _ = ref
+        if o.kind == "table":
+            return ent.casefold() == o.name.casefold()
+        return ent.casefold() == o.table.casefold() and prop.casefold() == o.name.casefold() and \
+            (kind == o.kind or o.kind == "column" and kind == "hierarchy")
+
+    for r in on:
+        if any(map(match, r.filters)):
+            users.setdefault("report filters", []).append(r.path.name)
+        for p in r.pages:
+            page = p.display or p.name
+            if any(map(match, p.filters)):
+                users.setdefault("page filters", []).append(f'"{page}"')
+            for v in p.visuals:
+                how = [w for w, refs_ in (("field", v.refs), ("format", v.fmt)) if any(map(match, refs_))]
+                if how:
+                    title = f' "{v.title}"' if v.title else ""
+                    users.setdefault("visuals", []).append(f'"{page}": {v.type} {v.name}{title} ({", ".join(how)})')
+        for name, found, _ in r.bookmarks:
+            if any(map(match, found)):
+                users.setdefault("bookmarks", []).append(name)
+    if users:
+        out.append("used by:")
+        for kind, items in users.items():
+            out.append(f"  {kind}({len(items)}): " + "; ".join(items))
+    else:
+        out.append("used by: nothing in the model or its reports")
+    return out
+
+
 # ------------------------------------------------------------------ check
 def _missing(ref, model: Model, extension: dict) -> str | None:
     kind, ent, prop, level = ref
@@ -885,6 +1227,7 @@ def check(models: dict, reports: list, rep: Report, base: Path) -> str:
         items = [("report filters", f"{r.path.name}/definition/report.json", r.filters)]
         items += [("page filters", p.where, p.filters) for p in r.pages]
         items += [("visuals", v.where, v.refs) for p in r.pages for v in p.visuals]
+        items += [("visual formatting", v.where, v.fmt) for p in r.pages for v in p.visuals]
         items += [("bookmarks", where, found) for _, found, where in r.bookmarks]
         problems: dict = {}  # one finding per missing object: references, places by kind, first place
         for kind, where, found in items:
@@ -931,7 +1274,7 @@ def _expressions(m: Model, rep: Report) -> None:
             elif word in VAR_ERROR:
                 problem = ("is a reserved word; Desktop rejects it (\"incorrect syntax for Name\") and every visual that "
                            "needs the table or measure fails")
-            elif name.casefold() in m.tables:  # documented as not allowed; Desktop took it in SEQONIS since 9.11.
+            elif name.casefold() in m.tables:  # documented as not allowed; Desktop took it in a project since 9.11.
                 rep.warn(f"M6 {at(hit.start(1))}: VAR {name} has the name of a table of the model, which Microsoft does "
                          "not allow for a variable (Desktop accepted it in a calculated table); a different name avoids "
                          "the question (skill power-bi, references/m-and-dax.md)")

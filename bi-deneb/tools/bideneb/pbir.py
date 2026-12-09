@@ -538,7 +538,7 @@ def verify(report: Path, name: str, fields: list, spec: dict | None, config: dic
 def backgrounds(report: Path, page: dict, v: dict, spec: dict | None, config: dict | None,
                 drawn_for: str | None) -> list:
     """(level, text) where the visual does not sit on the background of its page: a box of the other kind (the white
-    box of the theme on a dark green page, Seqonis 17.11.), colours drawn for another background, a background the
+    box of the theme on a dark green page, a project, 17.11.), colours drawn for another background, a background the
     specification paints itself."""
     out = []
     try:

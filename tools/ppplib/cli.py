@@ -244,6 +244,11 @@ def cmd_canvas(a) -> int:
 
 
 def cmd_pbi(a) -> int:
+    limit = 2 if a.action == "show" else 1
+    if len(a.args) > limit or (a.action == "show" and not a.args):
+        raise ToolError("ppp pbi show NAME [PATH]" if a.action == "show" else f"ppp pbi {a.action} [PATH]: one path at most")
+    name = a.args[0] if a.action == "show" else ""
+    a.path = (a.args[1:] if a.action == "show" else a.args)[0] if len(a.args) == limit else ""
     root = _project_or_none(a.project)
     here = not a.path and root is None
     target = Path(a.path) if a.path else (root / "components" / "power-bi" if root else _here("the PBIP", f"pbi {a.action}"))
@@ -251,6 +256,12 @@ def cmd_pbi(a) -> int:
         raise ToolError(f"Nothing found at {target}. Give a folder with a PBIP, a .pbip file or a .SemanticModel/.Report folder.")
     base = root or (target.parent if target.is_file() or target.suffix in (".SemanticModel", ".Report") else target)
     models, reports = pbi.load(target, pbi.SEARCH_DEPTH if here else None)
+    if a.action == "show":
+        lines, code = pbi.describe(models, reports, name, base.resolve())
+        print("\n".join(lines[:a.max]))
+        if len(lines) > a.max:
+            print(f"... {len(lines) - a.max} more lines (--max {a.max})")
+        return code
     if a.action == "list":
         lines = pbi.listing(models, reports, base.resolve())
         print("\n".join(lines[:a.max]))
@@ -1370,15 +1381,19 @@ def build_parser() -> argparse.ArgumentParser:
                         "components/power-apps/theme/App.Formulas.en-US.txt)")
     c.add_argument("--out", default="", help="with --de: target file (default: same name with .de-DE.txt)")
 
-    c = command("pbi", cmd_pbi, "Power BI as PBIP: list the model (TMDL or model.bim) and the report pages compactly, or check "
-                                "them before opening in Desktop (field references, names, BOM, $schema, time functions, "
-                                "DAX variable names, a comma before in, visual.query, .pbi data files in git). The check "
-                                "is static: Desktop still loads the model, evaluates M and DAX and draws the visuals. "
-                                "Reads PBIP only, no PBIX and no row data.", False)
-    c.add_argument("action", choices=("list", "check"), help="list: one line per object; check: findings, exit code 1 on errors")
-    c.add_argument("path", nargs="?", default="", help="folder, .pbip file or one .SemanticModel/.Report folder "
-                                                       "(default: components/power-bi in a project, else the current "
-                                                       f"folder, {pbi.SEARCH_DEPTH} levels deep)")
+    c = command("pbi", cmd_pbi, "Power BI as PBIP: list the model (TMDL or model.bim) and the report pages compactly, show "
+                                "one object with its DAX or M, what it uses and what uses it, or check them before "
+                                "opening in Desktop (field references, names, BOM, $schema, time functions, DAX variable "
+                                "names, a comma before in, visual.query, .pbi data files in git). The check is static: "
+                                "Desktop still loads the model, evaluates M and DAX and draws the visuals. Reads PBIP "
+                                "only, no PBIX and no row data (embedded rows show as their length).", False)
+    c.add_argument("action", choices=("list", "show", "check"),
+                   help="list: one line per object; show NAME: one table, column, measure or query (Table, "
+                        "'Table'[Column], [Measure]) with its text and its users; check: findings, exit code 1 on errors")
+    c.add_argument("args", nargs="*", metavar="NAME|PATH",
+                   help="show: the name, then optionally the path; list and check: the path: a folder, .pbip file or "
+                        "one .SemanticModel/.Report folder (default: components/power-bi in a project, else the "
+                        f"current folder, {pbi.SEARCH_DEPTH} levels deep)")
     c.add_argument("--max", type=int, default=400, help="lines shown (default 400)")
 
     c = command("osts", cmd_osts, "Office Scripts in components/office-scripts/ (skill office-scripts): check them "

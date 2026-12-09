@@ -21,7 +21,7 @@ Knowledge with a status per statement: **[B]** observed in the tenant, **[D]** M
 | Designer: conditions, text fields, scaffolds, saving, run control | [references/designer.md](references/designer.md) |
 | Expressions: missing functions, JSON bodies, variables, reading outputs | [references/expressions.md](references/expressions.md) |
 | Structure: scopes, runAfter, nesting, loops, child flows, retry, idempotency, test helpers | [references/structure.md](references/structure.md) |
-| Triggers: Power Apps V2, environment variables, SharePoint and file triggers, Teams | [references/triggers.md](references/triggers.md) |
+| Triggers: Power Apps V2, environment variables, schedule and time zone, SharePoint and file triggers, Teams | [references/triggers.md](references/triggers.md) |
 | SharePoint connector and REST from flows, files | [references/sharepoint-connector.md](references/sharepoint-connector.md) |
 | Teams, Outlook, To Do, Graph | [references/teams-outlook.md](references/teams-outlook.md) |
 | Custom connector: planning one (DLP group), creating it, where its files live | [references/custom-connectors.md](references/custom-connectors.md) |

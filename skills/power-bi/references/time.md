@@ -35,4 +35,5 @@ in
 - **Shift boundaries** come from local wall-clock times converted to UTC, never "start + 8 h": in clock-change nights a shift has 7 or 9 hours. Shift table per day: local boundaries (e.g. 06/14/22), `BeginnUtc`/`EndeUtc` with `fnBerlinNachUtc`, `Stunden = Duration.TotalHours(EndeUtc - BeginnUtc)`.
 - Filters relative to "now": store `DateTimeZone.FixedUtcNow()` at refresh in a table `Stand` and show it as "data state" on every page.
 - Test time logic **in the service after a refresh**, not only in Desktop.
+- A slicer preselects no moving value: a list or dropdown slicer saves a fixed selection, and the relative date filter ("Last 1 calendar week") computes in UTC in the Service [D]. For "the last completed week" as the default, leave the selection empty and let the measures take the last completed week in Europe/Berlin from `Stand` when nothing is selected [B].
 - Python replicas compute in UTC as well: aware datetimes with the same `tzinfo` subtract as wall-clock time, so a 9-hour night comes out as 8 hours. [B]

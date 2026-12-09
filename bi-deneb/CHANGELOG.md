@@ -3,7 +3,7 @@
 bi-deneb is released together with ppp and carries its version. This file lists the versions that changed bi-deneb.
 
 ## 0.27.4 (2026-11-17)
-From SEQONIS 17.11.: on a dark green page the Deneb visual stayed white (the theme draws a white box behind a visual
+From a project, 17.11.: on a dark green page the Deneb visual stayed white (the theme draws a white box behind a visual
 without its own background), and its phase colours were not colours of the brand: B1 was a warning, left open.
 - The page decides the surface: with `report.page` in the brief bideneb reads the page colour (canvas over wallpaper,
   the defaults of Power BI, the theme; module `surface.py`, the same file as in ppp) and draws for it. A dark page
@@ -22,7 +22,7 @@ without its own background), and its phase colours were not colours of the brand
 - SKILL.md › Brand and Background, custom.md › Colour, findings.md (B1, B6, B7, R11).
 
 ## 0.27.1 (2026-11-16)
-From SEQONIS package 006: two custom visuals were empty when the user first opened them in Desktop, and their
+From a project (package 006): two custom visuals were empty when the user first opened them in Desktop, and their
 slicers were gone after the save. The cause of the empty visuals is open (a copy without data before a refresh, or no size
 on the first embed: neither is proven); the session then reproduced a second fault in a browser: after paging, fewer rows drew nothing.
 - `bideneb live <name>`: a test page that runs the specification in Deneb's Vega version (6.4.0, from jsDelivr) in a

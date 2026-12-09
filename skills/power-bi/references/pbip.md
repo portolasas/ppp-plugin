@@ -21,12 +21,12 @@ components/power-bi/
 - Files edited by Desktop only: `definition.pbir`, legacy `report.json`, `mobileState.json`, `semanticModelDiagramLayout.json`, `diagramLayout.json`, auto date tables (`LocalDateTable_*`). [D]
 - Each file path stays under 260 characters under Windows. [D] Microsoft does not support a PBIP in OneDrive or SharePoint [D]; `ppp pbi check` warns (P2): tell the user once, the project stays in the folder the user chose.
 - The `.pbip` and its `.Report` and `.SemanticModel` folders move together; the `.pbip` names the report folder by a relative path, the report names the model in `definition.pbir`. [D]
-- `ppp pbi check` gives one R7 finding per missing table, column or measure with the number of references; a whole missing table usually means visuals or filters left over from an earlier model. Ask the user whether they show errors in Desktop before changing them. [B 06.11., Seqonis]
+- `ppp pbi check` gives one R7 finding per missing table, column or measure with the number of references; a whole missing table usually means visuals or filters left over from an earlier model. Formatting counts too (a colour from a measure); data-point selectors do not, Desktop ignores stale ones. Ask the user whether they show errors in Desktop before changing them. [B 06.11.]
 
 ## Round trip with Desktop
 1. The user saves in Desktop before the agent edits; Desktop writes its state to the files only on save. [D]
 2. The agent edits, then runs `ppp pbi check`.
-3. Desktop from the August 2026 release with the preview feature "Detect and reload external PBIP changes" shows a banner **Apply external changes** and reloads model and report; otherwise the user closes and reopens the project. Renamed files or folders always need a restart. Unsaved changes in Desktop are overwritten by the reload. [D][V]
+3. Desktop from the August 2026 release with the preview feature "Detect and reload external PBIP changes" shows a banner **Apply external changes** and reloads model and report; otherwise the user closes and reopens the project. Renamed files or folders always need a restart. Unsaved changes in Desktop are overwritten by the reload. [D][V] A conditional colour that stays old while its binding and the measure value are right: save, close and reopen before changing the styling [B, once] (PBI-20261202-WIN-05).
 4. If the model folder holds `unappliedChanges.json`, the user applies the pending query changes in Desktop first; otherwise Desktop discards the external expression changes. [D]
 5. Desktop reports **blocking errors** (schema, missing required property; it names the file) and fixes **non-blocking** ones itself (e.g. `activePageName`). The user reports both; the agent fixes the file. [D]
 
@@ -40,12 +40,12 @@ components/power-bi/
 - Names of pages, visuals and bookmarks (folder or file and the `name` property) consist of letters, digits, `_` and `-`; otherwise Desktop ignores the object. Renaming breaks references and needs a restart. [D]
 - A field is bound as `{"Column" | "Measure": {"Expression": {"SourceRef": {"Entity": "<Table>"}}, "Property": "<Name>"}}`, wrapped in `Aggregation` or `HierarchyLevel` where needed. Entity and property must exist in the model; the schema check in VS Code does not see this, `ppp pbi check` does (R7). [D]
 - Each filter in `filterConfig.filters` has a `name`; each `pageBinding.name` is unique in the report. [D]
-- A new visual: copy a `visual.json` that Desktop wrote for the same visual type, give it a new name and folder, and change only `position` and the field bindings. Hand-written properties pass Desktop when they follow the schema. [B]
-- `visual.query.queryState` holds only the roles of the visual, each with `projections`; `visualContainerObjects` and `objects` belong to `visual`, `sortDefinition` to `visual.query`. A key in the wrong place leaves Desktop with "Error loading report" and no file named (1.12.). [B] `ppp pbi check` R16.
+- A new visual: copy a `visual.json` that Desktop wrote for the same visual type or a template of [visual-recipes.md](visual-recipes.md), give it a new name and folder, and change only `position` and the field bindings. Hand-written properties pass Desktop when they follow the schema. [B]
+- `visual.query.queryState` holds only the roles of the visual, each with `projections`; `visualContainerObjects` and `objects` belong to `visual`, `sortDefinition` to `visual.query`. A key in the wrong place leaves Desktop with "Error loading report" and no file named [B] (PBI-20261201-WIN-01). `ppp pbi check` R16.
 - Report-level measures live in `reportExtensions.json`. [D]
 - Filter values, slicer selections and series formatting carry data values into `visual.json` and bookmarks; check them before a commit when the data is confidential. [D]
 - A copied bookmark keeps only the visuals that exist on its page. [D]
-- A visual copied to another page keeps `parentGroupName`; when that group is not on the new page, Desktop removes the visual on save (SEQONIS 16.11.: four slicers). Remove the property or copy the whole group; `ppp pbi check` R12. Check the copy's colours on the new background too (white slicer text on a light page; `ppp pbi check` R14, R15). Replacing a visual: rename it in `visualInteractions` of `page.json`. [B]
+- A visual copied to another page keeps `parentGroupName`; when that group is not on the new page, Desktop removes the visual on save (16.11.: four slicers). Remove the property or copy the whole group; `ppp pbi check` R12. Check the copy's colours on the new background too (white slicer text on a light page; `ppp pbi check` R14, R15). Replacing a visual: save and close Desktop first (PBI-20261201-WIN-13), rename it in `visualInteractions` of `page.json`. [B]
 - An AppSource visual is listed in `publicCustomVisuals` of `report.json`; its `visualType` is the GUID and the query roles are the names of its `capabilities.json` (public repository). Whether Desktop takes hand-written objects of such a visual: [O]; see [visuals.md](visuals.md).
 
 ## Copy of a project (prototype)

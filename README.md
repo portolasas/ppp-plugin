@@ -33,7 +33,7 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
   |---|---|
   | Solution offline | `unpack`, `inventory`, `verify` (checks C1–C15), `pack` |
   | Connected project | `connect`, `export`, `import`, `tenant`, `members`, `runs` |
-  | Checks per module | `canvas` (screen YAML before "paste code"), `canvas --de` (App.Formulas to de-DE), `pbi` (Power BI as PBIP: `list`, `check`), `setupflow --check` (SharePoint lists), `osts` (Office Scripts: `check`, `run` locally, `new`, `pack`, `unpack`) |
+  | Checks per module | `canvas` (screen YAML before "paste code"), `canvas --de` (App.Formulas to de-DE), `pbi` (Power BI as PBIP: `list`, `show`, `check`), `setupflow --check` (SharePoint lists), `osts` (Office Scripts: `check`, `run` locally, `new`, `pack`, `unpack`) |
   | Generators and tests | `run` (project scripts with the central building blocks and the flow simulator `wdl_sim`), `setupflow` |
   | Project files | `init`, `new`, `check`, `migrate`, `archive` (closes a package and tidies `exchange/`), `mail` (read an Outlook `.msg`) |
   | Storage | `storage`, `backup`, `restore` |

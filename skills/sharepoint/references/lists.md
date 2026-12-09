@@ -17,6 +17,7 @@
 | Number | `Type="Number" Decimals="0"` | |
 | Yes/No | `Type="Boolean"` with `<Default>0</Default>` | |
 | Date and time | `Type="DateTime" Format="DateTime"` | stored in UTC |
+| Date only | `Type="DateTime" Format="DateOnly"` | midnight of the site time zone in UTC: `T23:00:00Z` (winter) or `T22:00:00Z` (summer) of the day before [B export] [O Get items]; take the day in Europe/Berlin |
 | Choice | `Type="Choice"` with `<CHOICES><CHOICE>…</CHOICE></CHOICES>` | plan a neutral value |
 
 `Name` and `StaticName` hold the internal name, `DisplayName` the label. `Options = 25` is AddToDefaultContentType (1) + AddFieldInternalNameHint (8) + AddFieldToDefaultView (16). `EnforceUniqueValues` requires `Indexed`. [D]
@@ -31,6 +32,6 @@
 - Moving from the creator's account to a technical account is a step of its own: switch the connection references in the solution and test the writes again.
 
 ## Evidence for schema and counts
-- Cheapest: the list export "CSV with schema"; its first line (`ListSchema=`) holds internal names, types, required, index, uniqueness and choice values, the rows give the counts. [B]
+- Cheapest: the list export "CSV with schema"; its first line (`ListSchema=`) holds internal names, types, required, index, uniqueness and choice values, the rows give the counts. [B] The export of a view carries the `ListSchema` of the whole list. [B]
 - REST in the browser only for what the export lacks (`ListItemEntityTypeFullName`, list GUID): give the complete URL and say "open in the browser, signed in to SharePoint", e.g. `…/_api/web/lists/getbytitle('<List>')/fields?$select=Title,InternalName,TypeAsString,Required,Indexed&$filter=Hidden eq false`. Flows that write by REST read `ListItemEntityTypeFullName` themselves at run time.
 - IDs per environment (site URL, list GUIDs) go to `environments/<environment>.json`.

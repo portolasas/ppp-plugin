@@ -210,7 +210,7 @@ def page_background(page: dict, theme: Theme) -> str:
 def box(visual: dict, page_color: str, theme: Theme, default_shown: bool = False) -> tuple[str, bool]:
     """(colour of the visual's box, whether the visual sets it): its background over the page. Without its own
     background the theme decides; default_shown says whether the box is drawn then (a custom visual such as Deneb:
-    yes, observed in Seqonis 17.11.)."""
+    yes, observed in a project, 17.11.)."""
     v = visual.get("visual") or {}
     own = _props(v.get("visualContainerObjects"), "background")
     style = theme.style(v.get("visualType", ""), "background")

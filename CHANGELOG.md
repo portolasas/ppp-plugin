@@ -2,6 +2,13 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.8 (2026-12-09)
+- ppp pbi show NAME: ein Objekt des Modells mit DAX- oder M-Text, was es nutzt und wo es genutzt wird (Kennzahlen, Visuals über Feld oder Formatierung, Filter, Lesezeichen); eingebettete Zeilen nur als Länge (PLUGIN PL-22, Zusatz 9.12.)
+- ppp pbi check R7 prüft auch Bindungen in der Formatierung eines Visuals (objects, visualContainerObjects), nicht die Selektoren
+- Skill power-bi: Ablauf Modell oder Wert erklären; Testabfrage für Werte in der DAX-Abfrageansicht, aus echten Daten nur Summen (value-tests.md); Vorlagen für Standard-Visuals und ein Lesezeichen (templates/components/power-bi/visuals, visual-recipes.md); power-query.md (SharePoint, Excel, CSV, Spaltenliste, Kopfzeilen, Gateway, Buffer); DIVIDE und BLANK, Quoten aus Summen, Rückgabetyp geteilter Abfragen, letzte Woche, Prüfkarte nennt, was ohne Scrollen sichtbar sein muss (PBI-20261201-WIN-01 bis -14, PBI-20261202-WIN-01, -03 bis -06)
+- clarify: abgelöste Arbeitsmappe als Beleg, nicht als Spezifikation (PBI-20261201-WIN-11); sharepoint: Nur-Datum-Felder, ListSchema einer Ansicht; power-automate: Recurrence und Zeitzone
+- Projektname in Plugin und Tests neutral ersetzt
+
 ## 0.34.7 (2026-12-09)
 - ppp pbi check M6: Namen von DAX-Variablen (Zeichen und die reservierten Wörter Name, VAR, RETURN als Fehler; Tabellennamen und vermutlich reservierte Wörter als Warnung), nur in DAX-Ausdrücken ohne Kommentare und Texte
 - ppp pbi check M7: Komma nach dem letzten Schritt von let vor in (M); R16: queryState nur mit Rollen samt projections, unbekannte Schlüssel unter visual.query als Warnung
@@ -194,7 +201,7 @@ Versions of the ppp plugin, newest first. Every published change raises at least
 - Einrichtung für neue Nutzer (PLUGIN PL-28): Profil setup/ppp.code-profile mit den Erweiterungen Power Platform Tools und Python, mit „Use for New Windows“ das Profil jedes neuen Fensters; README und Doku nennen den Installationslink vscode://chat-plugin/install?source=portolasas/ppp-plugin&plugin=ppp
 
 ## 0.27.4 (2026-11-17)
-- Ein Hintergrund je Bericht (PLUGIN PL-25, Seqonis 17.11.): ppp pbi check meldet Seiten eines Berichts mit hellem und dunklem Hintergrund (R13), einen Visual-Kasten, der nicht zu seiner Seite passt, etwa ein weißes Deneb-Visual auf dunkelgrüner Seite (R14), und Text mit zu wenig Kontrast zu seinem Hintergrund (R15: Titel, Achsen, Legende, Textfeld, Slicer-Einträge, Karten, Tabellen, je auf ihrer eigenen Füllung); ein Visual ohne eigenen Hintergrund trägt den Kasten des Themes, Basis- und eigenes Theme werden je Eigenschaft zusammengeführt; die Seitenfarbe folgt den Vorgaben von Power BI (Seitenfläche ohne eigene Transparenz ist durchsichtig, es zählt das Hintergrundbild); ppp-power-bi › design.md: eine Fläche je Bericht, weiß oder Dunkelgrün, Farben mit Bedeutung sind Markenfarben, auch in einer Farb-Kennzahl
+- Ein Hintergrund je Bericht (PLUGIN PL-25, aus einem Projekt, 17.11.): ppp pbi check meldet Seiten eines Berichts mit hellem und dunklem Hintergrund (R13), einen Visual-Kasten, der nicht zu seiner Seite passt, etwa ein weißes Deneb-Visual auf dunkelgrüner Seite (R14), und Text mit zu wenig Kontrast zu seinem Hintergrund (R15: Titel, Achsen, Legende, Textfeld, Slicer-Einträge, Karten, Tabellen, je auf ihrer eigenen Füllung); ein Visual ohne eigenen Hintergrund trägt den Kasten des Themes, Basis- und eigenes Theme werden je Eigenschaft zusammengeführt; die Seitenfarbe folgt den Vorgaben von Power BI (Seitenfläche ohne eigene Transparenz ist durchsichtig, es zählt das Hintergrundbild); ppp-power-bi › design.md: eine Fläche je Bericht, weiß oder Dunkelgrün, Farben mit Bedeutung sind Markenfarben, auch in einer Farb-Kennzahl
 - bi-deneb: liest die Farbe der Seite aus dem Bericht und zeichnet auf Dunkelgrün mit eigenen Rollen der Marke (charts.json dark); embed schreibt die Seitenfarbe als Hintergrund des Visuals und verweigert ein für die andere Fläche gezeichnetes Visual, bevor es eine Seite anlegt; eine neue Seite übernimmt Hintergrund und Hintergrundbild des Berichts; eine vom Nutzer freigegebene Farbe (Brief colours) hält embed nicht an; R11 meldet ein Visual, das nicht auf seiner Seite sitzt; B1 (Farbe außerhalb der Marke) ist ein Fehler und hält embed an; B7 zählt Linien der Breite 0 nicht; B6 bewertet nur Text auf der Seite; der Boxplot zeichnet einen zusammengefallenen Median nicht mehr in der Standardfarbe von Vega-Lite
 - bi-design: plattformen.md › Power BI nennt die Fläche je Bericht und die Markenfarben auf Dunkelgrün
 
@@ -206,8 +213,8 @@ Versions of the ppp plugin, newest first. Every published change raises at least
 - ppp setup schreibt das Python, in dem es läuft, nach ~/.ppp/python.txt; der Werkzeugaufruf nennt ein Python außerhalb des PATH mit Pfad, für PowerShell oder bash zitiert
 
 ## 0.27.1 (2026-11-16)
-- bi-deneb, aus dem Chargenvergleich in Seqonis (16.11., Lesson PBI-20261116-WIN-01): `bideneb live` schreibt eine Testseite, die eine Spezifikation im Browser in der Vega-Version von Deneb (6.4.0) ausführt, ihre Daten wechselt, wie es Slicer tun, und die per Klick erreichbaren Zustände (Seite, Sortierung) setzt; ein Visual, das danach leer bleibt, meldet sie (L0 bis L4). Den Blätterfehler der ersten Runde findet sie ohne Angaben im Brief. Warum die Visuals beim ersten Öffnen in Desktop leer waren, ist offen (Kopie ohne Daten vor dem Aktualisieren oder keine Größe beim ersten Einbetten; beides nicht belegt)
-- ppp pbi check R12: ein Visual gehört zu einer Gruppe, die nicht auf seiner Seite liegt (Desktop löscht es beim Speichern; so verschwanden in Seqonis vier kopierte Slicer), oder `visualInteractions` nennen ein Visual, das es nicht gibt; ppp-power-bi › pbip.md nennt dazu den Kontrast kopierter Slicer und die leere Kopie ohne Aktualisierung
+- bi-deneb, aus einem Projekt (16.11., Lesson PBI-20261116-WIN-01): `bideneb live` schreibt eine Testseite, die eine Spezifikation im Browser in der Vega-Version von Deneb (6.4.0) ausführt, ihre Daten wechselt, wie es Slicer tun, und die per Klick erreichbaren Zustände (Seite, Sortierung) setzt; ein Visual, das danach leer bleibt, meldet sie (L0 bis L4). Den Blätterfehler der ersten Runde findet sie ohne Angaben im Brief. Warum die Visuals beim ersten Öffnen in Desktop leer waren, ist offen (Kopie ohne Daten vor dem Aktualisieren oder keine Größe beim ersten Einbetten; beides nicht belegt)
+- ppp pbi check R12: ein Visual gehört zu einer Gruppe, die nicht auf seiner Seite liegt (Desktop löscht es beim Speichern; so verschwanden in einem Projekt vier kopierte Slicer), oder `visualInteractions` nennen ein Visual, das es nicht gibt; ppp-power-bi › pbip.md nennt dazu den Kontrast kopierter Slicer und die leere Kopie ohne Aktualisierung
 - bideneb check rendert auch zwei Zeilen und keine Zeile; R10 meldet Visuals einer Seite, deren Gruppe fehlt (Desktop löscht sie beim Speichern), und Interaktionen auf Visuals, die es nicht gibt; Farben, über die der Nutzer entschieden hat, stehen im Brief unter `colours` (B1 wird ein Hinweis); F1 meldet keine Felder mehr, die ein Mark aus einem anderen Mark liest; X3 zählt `fold` nicht mehr als Aggregation; die Config eines eigenen Vega-Visuals nennt die Schrift für Achsen, Legende und Titel
 
 ## 0.27.0 (2026-11-16)
@@ -322,7 +329,7 @@ Versions of the ppp plugin, newest first. Every published change raises at least
 
 ## 0.18.1 (2026-11-06)
 - ppp pbi check: eine R7-Meldung je fehlender Tabelle, Spalte oder Measure mit Zahl der Verweise, gleiche Meldungen nur einmal, Seitenfilter mit Datei
-- ppp pbi folgt den Verweisen der .pbip auf den Berichtsordner und nennt fehlende Ordner; Warnung P2 bei PBIP in OneDrive (Erprobung Seqonis 06.11.)
+- ppp pbi folgt den Verweisen der .pbip auf den Berichtsordner und nennt fehlende Ordner; Warnung P2 bei PBIP in OneDrive (Erprobung in einem Projekt, 06.11.)
 
 ## 0.18.0 (2026-11-06)
 - ppp pbi list und check: Power BI als PBIP (TMDL, PBIR), Feldreferenzen gegen das Modell, Namen, BOM, $schema, Zeitfunktionen, .pbi-Dateien in Git (PLUGIN PL-22)
