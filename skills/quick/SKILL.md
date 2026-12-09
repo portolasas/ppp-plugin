@@ -1,6 +1,6 @@
 ---
 name: quick
-description: Quick mode of ppp - one change to an existing flow, app, report or solution without the project structure, in a quick folder with CHANGE.md. Use when the user wants to change Power Platform material that exists and the folder has no project.json, when project.json has mode quick, and at the end of a quick change (one-off, GitHub, take up as a project).
+description: Quick mode of ppp - one change to an existing flow, app, report or solution without the project structure, in a quick folder with CHANGE.md. Use when the folder has no project.json and the user wants to build or change Power Platform material (entry card: project, quick mode, tools only), when project.json has mode quick, and at the end of a quick change (one-off, GitHub, take up as a project).
 ---
 
 # Quick mode
@@ -11,7 +11,7 @@ In a quick folder start at the step `CHANGE.md` names: no request yet → step 2
 
 ## 1. Entry (no project.json yet)
 1. The user names the solution: `ppp projects --solution <name>` first. A project of any mode with it comes first on the card: "Continue there (recommended)", "New quick folder". Another working copy of the same solution would have its own base and its own manual notes.
-2. One card: **Quick change** (recommended for a single change to something that exists) or **Take up as a project** (skill intake). When `ppp settings` shows no settings file, ask language and guidance on the same card and save them with `ppp settings`; no publisher in mode quick, it comes from the solution.
+2. One card, the entry card of the core rules, the option that fits the request first as recommended: **Quick change** (a single change to something that exists), **Take up as a project** (skill intake; something new or several parts) or **Tools only** (not recommended; the card names the cost: without stopping points, new chats and commits the chat grows and each step costs more, so keep the context at 272K and start a new chat after each result). Project goes on in intake, Tools only without a quick folder; both end this skill. When `ppp settings` shows no settings file, ask language and guidance on the same card and save them with `ppp settings`; no publisher in mode quick, it comes from the solution.
 3. Ask only what the request lacks. Prefix, modules, storage, language of the handbook and guidance are never asked. The material decides the way:
    - (a) a solution export as ZIP;
    - (b) single parts: screen YAML for "paste code" or a report as PBIP;
@@ -23,7 +23,7 @@ In a quick folder start at the step `CHANGE.md` names: no request yet → step 2
 6. Write the request into `CHANGE.md` ("Current change: <title>", "Request" in two sentences) and commit in the quick folder.
 7. A folder created elsewhere: a card "open `<folder>` in VS Code and start a new chat there" with the start prompt as a code block above it. This chat goes no further.
 
-Done when the quick folder is committed with `project.json` and the request, and the chat runs in it.
+Done when the quick folder is committed with `project.json` and the request and the chat runs in it, or the user chose Project or Tools only.
 
 ## 2. Starting point
 1. The base: connected `ppp export`; with a ZIP `ppp unpack exchange/<file>.zip`; offline without a ZIP a tenant-step card for the export (Solutions › the solution › Export › Unmanaged, file into `exchange/`). Parts (b) are under `components/` already.

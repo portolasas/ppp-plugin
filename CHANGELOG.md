@@ -2,6 +2,10 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.3 (2026-12-09)
+- Einstiegskarte außerhalb eines Projekts: vor der ersten Dateiänderung an Power-Platform-Material wählt der Nutzer Projekt (empfohlen für Neues), Schnellmodus (empfohlen für eine Änderung an Bestehendem) oder Nur Werkzeuge (nicht empfohlen, Kosten einmal genannt); Kernregel K04, Skill quick Schritt 1.2 (SCHNELLMODUS SM-15)
+- Kernregeln: Sol mit Kontextgröße 272K empfehlen; Vorschlag aus clarify oder quick auch im Plan- oder Autopilot-Modus des Hosts, ein Wechsel von Modus, Modell oder Agent im langen Chat wird einmal als teuer genannt (K12, K49)
+
 ## 0.34.2 (2026-12-04)
 - bi-design: `bippt html pruefen` und `pptx` warten auf Szenen, die sich nach Zeit abspielen, bis zu ihrem Ende (statt höchstens 5 s)
 
