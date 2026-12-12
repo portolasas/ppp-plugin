@@ -20,7 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent.parent
-BIDESIGN_REQUIREMENTS = PLUGIN / "bi-design" / "tools" / "requirements.txt"
+# bi-design lies beside ppp in its release (PLUGIN PL-26); in the development clone of ppp it comes from the clone of
+# the repository bi-design beside it (since 12.12.2026)
+BIDESIGN_REQUIREMENTS = next((p for p in (PLUGIN / "bi-design" / "tools" / "requirements.txt",
+                                          PLUGIN.parent.parent / "bi-design" / "plugin" / "bi-design" / "tools" / "requirements.txt")
+                              if p.is_file()), PLUGIN / "bi-design" / "tools" / "requirements.txt")
 MIN_PYTHON = (3, 10)
 
 

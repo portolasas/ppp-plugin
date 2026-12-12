@@ -56,7 +56,7 @@ ppp never assumes that one of them is enabled. Before it relies on one, the agen
 - **Skill `bi-designer`**: the brand for everything visual: colours as tokens with roles and allowed contrast pairs, fonts, logo and icon rules, and recipes for Power Apps, Power BI, PowerPoint, Word, Excel, charts, web, HTML mail and Teams cards.
 - **Agent and skill `bi-ppt`**, generator **`bippt`**: PowerPoint decks in the BI master, built from a specification, with slides copied from the BI Slide Library; new versions of existing decks, conversion of foreign decks, brand check and render for review. Skill `bi-inhalt` works out the content of a deck in a dialogue first.
 - **What ppp takes from it**: the theme of a canvas app, the look of a click prototype, the theme of a Power BI report, the Word template of the handbook, and the training deck per role (`ppp guide --kind deck` calls `bippt`).
-- Until 2.13.0 bi-design had a repository of its own (`portolasas/bi-design`, now archived). If you installed it from there, see "Moving from the former bi-design repository" below.
+- Until 2.13.0 bi-design had a public repository of its own (`portolasas/bi-design`, renamed to `portolasas/bi-design-2x-alt` on 12 December 2026 and archived). If you installed it from there, see "Moving from the former bi-design repository" below.
 
 ### bi-deneb: custom visuals for Power BI
 [bi-deneb/README.md](bi-deneb/README.md)
@@ -124,7 +124,7 @@ Optional:
 ```
 Then start a new session.
 
-**Moving from the former bi-design repository.** If bi-design is installed from `portolasas/bi-design` (up to 2.13.0), remove that installation once, otherwise the agent `bi-ppt` and the skills appear twice and the old copy gets no new versions. VS Code: uninstall that plugin and delete `portolasas/bi-design` from `chat.plugins.marketplaces`. Claude Code: `/plugin uninstall bi-design@bi-design`, then `/plugin marketplace remove bi-design`. Then install bi-design from this marketplace. Your settings in `~/.bi-design/config.json` stay.
+**Moving from the former bi-design repository.** If bi-design is installed from the former repository `portolasas/bi-design` (up to 2.13.0; now `portolasas/bi-design-2x-alt`), remove that installation once, otherwise the agent `bi-ppt` and the skills appear twice and the old copy gets no new versions. VS Code: uninstall that plugin and delete `portolasas/bi-design` from `chat.plugins.marketplaces`. Claude Code: `/plugin uninstall bi-design@bi-design`, then `/plugin marketplace remove bi-design`. Then install bi-design from this marketplace. Your settings in `~/.bi-design/config.json` stay.
 
 `ppp setup` prints these entries for your computer and removes an agent copy of ppp versions before 0.2.0.
 

@@ -1,6 +1,11 @@
 # Changelog
 
-bi-deneb is released together with ppp and carries its version. This file lists the versions that changed bi-deneb.
+Since 1.0.0 (12.12.2026) bi-deneb has its own version in the repository `portolasas/bi-design` and is released in the
+marketplace of ppp. From 0.27.0 to 0.34.11 it lay in the repository of ppp and carried its version; those sections
+list only the versions that changed bi-deneb.
+
+## 1.0.0 (2026-12-12)
+- Own repository `portolasas/bi-design` (private) with its own version, starting at 1.0.0 (from 16.11. to 12.12. bi-deneb carried the version of ppp, 0.27.0 to 0.34.11). Still released in the marketplace of ppp (`portolasas/ppp-plugin`); nothing changes for users.
 
 ## 0.34.11 (2026-12-09)
 - Skill bi-deneb, step 3: in a ppp project the question "what should the reader see at a glance" comes from the

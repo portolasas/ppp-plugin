@@ -96,8 +96,8 @@ Was sich geändert hat: [CHANGELOG.md](CHANGELOG.md).
 Einstellungen je Rechner: `~/.bi-design/config.json` (`asset_root`, `vorlage`, `vertraulichkeit`, `marke`, `render_dir`).
 
 ## Entwickeln
-- Entwickelt wird im Repo von ppp, Ordner `plugin/bi-design/`. Tests dort: `python3 tests/bidesign/run.py` (ohne `-I`, Python mit den Paketen aus `tools/requirements.txt`).
-- Die Version ist die von ppp (`tools/version.py bump` im Repo von ppp erhöht sie in beiden Manifesten mit); was bi-design ändert, bekommt einen Eintrag in `CHANGELOG.md`.
+- Entwickelt wird im Repo `portolasas/bi-design` (seit 12.12.2026, vorher im Repo von ppp), Ordner `plugin/bi-design/`. Tests dort: `python3 tests/bidesign/run.py` (ohne `-I`, Python mit den Paketen aus `tools/requirements.txt`).
+- Eigene Version: `python tools/version.py bump bi-design <patch|minor|major> "<Änderung>"` im Repo bi-design erhöht sie in beiden Manifesten und schreibt den Abschnitt in `CHANGELOG.md`. Veröffentlicht wird mit ppp: `tools/release.py` im Repo von ppp nimmt bi-design aus dem Klon `../bi-design`.
 - Neuer Folientyp: `tools/bippt/folien.py` (`@folientyp`), Doku in `skills/bi-ppt/reference/folientypen.md`, Beispiel in `skills/bi-ppt/beispiele/beispiel.spec.json`.
 - Folienbeschreibung und Baustand: `tools/bippt/beschreiben.py`. Neuer Folientyp: auch Inhalt (`INHALT`) und
   Gestaltung (`_art`) dort ergänzen.

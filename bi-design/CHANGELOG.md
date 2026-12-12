@@ -1,8 +1,12 @@
 # Changelog
 
-Seit 0.27.0 ist bi-design ein Plugin im Marktplatz von ppp, wird mit ppp veröffentlicht und trägt dessen Version;
-diese Datei nennt die Versionen, die bi-design ändern. Die Abschnitte 2.x und älter stammen aus dem früheren eigenen
-Repo `portolasas/bi-design`.
+Seit 2.14.0 (12.12.2026) hat bi-design ein eigenes Repo (`portolasas/bi-design`) und eine eigene Version und wird im
+Marktplatz von ppp veröffentlicht. Von 0.27.0 bis 0.34.11 lag es im Repo von ppp und trug dessen Version; diese
+Abschnitte nennen nur die Versionen, die bi-design änderten. Die Abschnitte 2.13.0 und älter stammen aus dem früheren
+eigenen Repo (heute `portolasas/bi-design-2x-alt`).
+
+## 2.14.0 – 2026-12-12
+- Eigenes Repo `portolasas/bi-design` (privat) mit eigener Version: die Reihe 2.x geht weiter (vom 16.11. bis 12.12. trug bi-design im Repo von ppp dessen Version, 0.27.0 bis 0.34.11). Veröffentlicht wird weiter im Marktplatz von ppp (`portolasas/ppp-plugin`); für Nutzer ändert sich nichts.
 
 ## 0.34.2 – 2026-12-04
 - **pruefen und pptx warten auf lange Abläufe:** Beide nehmen jede Szene im Endzustand auf und warten dafür auf

@@ -2,6 +2,10 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.12 (2026-12-12)
+- bi-deneb und bi-design kommen aus dem eigenen Repo `portolasas/bi-design`, mit eigenen Versionen (bi-design 2.14.0, bi-deneb 1.0.0); `tools/release.py` nimmt sie aus dem Klon `../bi-design`, lässt dort ihre Tests laufen und veröffentlicht sie wie bisher in diesem Marktplatz (PLUGIN PL-31). Für Nutzer ändert sich nichts.
+- Im Entwicklungs-Klon findet ppp `bippt`, die Word-Vorlage und die Pakete von bi-design auch im Klon `../bi-design`.
+
 ## 0.34.11 (2026-12-09)
 - Skill power-bi: Ablauf „Design a page“ (Briefing vor den Visuals mit Wireframe, Zahlen, die sich selbst erklären, Variantenkarte bei einer Änderung des Aussehens) und neue Referenz pages.md mit den Lessons PBI-20261201-WIN-05, -06, -08, -12, Alt-Text und Tab-Reihenfolge
 - design.md: Tacho aus der Auswahl, ein Wert gegen sein Ziel als Linie; m-and-dax.md: von Hand gepflegte Nenner in eigener Tabelle (WIN-05), Metrics offen
