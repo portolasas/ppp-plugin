@@ -23,7 +23,8 @@ the window, never on cards. Elsewhere the command names the call for a terminal.
 Since 0.34.6 (a colleague's sessions, 1.–8.12.: lessons without a project had no way to the maintainer, and with the
 monthly quota spent /ppp:feedback could not start at all) the window also takes the lessons that `ppp new lesson` kept
 outside a project in ~/.ppp/lessons/ (shown by ID and title, then moved to sent/) and a description of the user, both
-into notes/ of the ZIP; "0" sends them without chats. It runs without a model from a terminal (terminal_line), and it
+into notes/ of the ZIP; "0" sends them without chats. It runs without a model from a terminal (terminal_line, through the
+starter ~/.ppp/ppp.py) or, since 0.34.13, from the entry "ppp feedback" in the Start menu, and it
 asks for the address itself when none is saved.
 
 The address is `reportTo` in ~/.ppp/settings.json (`ppp settings --report-to`, or asked in the window), not in the
@@ -81,18 +82,120 @@ def pending_lessons(folder: Path) -> list[tuple[Path, str]]:
 
 
 def terminal_line() -> str:
-    """The line that starts this window from a terminal, without a chat (when the monthly quota is spent): it reads the
-    tool call that the hooks and ppp setup keep current, so it survives an update of the plugin; -Encoding UTF8 for a
-    path with umlauts in Windows PowerShell 5.1 (review 9.12.)."""
-    from .agent import TOOL_CALL, tool_command
-    if not TOOL_CALL.is_file():
+    """The line that starts this window from a terminal, without a chat (when the monthly quota is spent). It runs the
+    starter ~/.ppp/ppp.py that the hooks and ppp setup keep current, so it survives an update of the plugin. python.exe
+    runs a file, as for the hooks; no shell evaluates the content of a file (until 0.34.12 Invoke-Expression or eval
+    on tool-call.txt, against the rule of the company computer: no iex from files; review 12.12.2026)."""
+    from .agent import STARTER, python_call, tool_command
+    if not STARTER.is_file():
         return f"{tool_command()} feedback --here"
-    usual = TOOL_CALL == Path.home() / ".ppp" / "tool-call.txt"
+    usual = STARTER == Path.home() / ".ppp" / "ppp.py"
     if os.name == "nt":
-        where = "$HOME\\.ppp\\tool-call.txt" if usual else str(TOOL_CALL)
-        return f'Invoke-Expression "$(Get-Content -Encoding UTF8 "{where}") feedback --here"'
-    where = "~/.ppp/tool-call.txt" if usual else f'"{TOOL_CALL}"'
-    return f'eval "$(cat {where}) feedback --here"'
+        where = "$HOME\\.ppp\\ppp.py" if usual else str(STARTER)
+        return f'{python_call()} -I "{where}" feedback --here'
+    where = "~/.ppp/ppp.py" if usual else f'"{STARTER}"'
+    return f"{python_call()} -I {where} feedback --here"
+
+
+# ------------------------------------------------------------------ the entry in the Start menu (Windows)
+SHORTCUT_NAME = "ppp feedback.lnk"
+
+
+def start_menu(env: dict | None = None) -> Path | None:
+    """The Programs folder of the user's Start menu, below APPDATA."""
+    appdata = (env if env is not None else os.environ).get("APPDATA", "")
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" if appdata else None
+
+
+def _shell_link(action):
+    """Runs action(link, persist, call) on a ShellLink object of Windows (IShellLinkW, IPersistFile), through ctypes and
+    the vtables; no PowerShell and no COM object of a script (ConstrainedLanguage allows neither)."""
+    import ctypes
+    import uuid
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("raw", ctypes.c_ubyte * 16)]
+
+    def guid(text: str) -> GUID:
+        g = GUID()
+        ctypes.memmove(g.raw, uuid.UUID(text).bytes_le, 16)
+        return g
+
+    ole32 = ctypes.OleDLL("ole32")
+    ole32.CoInitializeEx.restype = ctypes.c_long        # S_FALSE or RPC_E_CHANGED_MODE are no errors here
+    started = ole32.CoInitializeEx(None, 2) >= 0        # COINIT_APARTMENTTHREADED
+    link, persist = ctypes.c_void_p(), ctypes.c_void_p()
+
+    def call(obj, index, *args):
+        """Method index of the vtable; a str goes as a wide string, an int as a number, anything else (byref, None) as
+        a pointer."""
+        types = [ctypes.c_void_p] + [wintypes.LPCWSTR if isinstance(a, str) else
+                                     ctypes.c_int if isinstance(a, int) else ctypes.c_void_p for a in args]
+        vtable = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.HRESULT, *types)(vtable[index])(obj, *args)
+
+    try:
+        ole32.CoCreateInstance(ctypes.byref(guid("00021401-0000-0000-C000-000000000046")), None, 1,
+                               ctypes.byref(guid("000214F9-0000-0000-C000-000000000046")), ctypes.byref(link))
+        call(link, 0, ctypes.byref(guid("0000010B-0000-0000-C000-000000000046")), ctypes.byref(persist))
+        return action(link, persist, call)
+    finally:
+        for obj in (persist, link):
+            if obj.value:
+                call(obj, 2)                            # Release
+        if started:
+            ole32.CoUninitialize()
+
+
+def shortcut_target() -> tuple[str, str]:
+    """Program and arguments of the entry: the console Python of the hooks (python.txt, else this one) with the starter;
+    --pause keeps the window open at the end."""
+    from .agent import STARTER, recorded_python
+    exe = recorded_python() or sys.executable
+    if Path(exe).name.lower() == "pythonw.exe":
+        exe = str(Path(exe).with_name("python.exe"))
+    return exe, f'-I "{STARTER}" feedback --here --pause'
+
+
+def write_shortcut(folder: Path | None = None) -> Path | None:
+    """Writes or renews the entry "ppp feedback" in the Start menu (since 0.34.13, decision of the user 12.12.2026): a
+    shortcut to python.exe with the starter, so the window opens without a chat and without a terminal. Windows only;
+    None when it cannot be written."""
+    from .agent import STARTER
+    folder = folder or start_menu()
+    if os.name != "nt" or folder is None or not STARTER.is_file():
+        return None
+    exe, arguments = shortcut_target()
+    target = folder / SHORTCUT_NAME
+
+    def write(link, persist, call):
+        call(link, 20, exe)                                     # SetPath
+        call(link, 11, arguments)                               # SetArguments
+        call(link, 9, str(Path.home()))                         # SetWorkingDirectory
+        call(link, 7, "Problem mit ppp melden (ppp feedback)")  # SetDescription
+        call(persist, 6, str(target), 1)                        # IPersistFile::Save, remember the name
+        return target
+
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        return _shell_link(write)
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def read_shortcut(path: Path) -> tuple[str, str]:
+    """Program and arguments of a shortcut (for ppp setup --check and the tests)."""
+    import ctypes
+
+    def read(link, persist, call):
+        call(persist, 5, str(path), 0)                          # IPersistFile::Load, STGM_READ
+        exe, arguments = ctypes.create_unicode_buffer(1024), ctypes.create_unicode_buffer(4096)
+        call(link, 3, ctypes.byref(exe), 1024, None, 0)        # GetPath without the find data
+        call(link, 10, ctypes.byref(arguments), 4096)          # GetArguments
+        return exe.value, arguments.value
+
+    return _shell_link(read)
 
 
 def check_address(address: str) -> str:
@@ -770,7 +873,8 @@ def dialog(address: str, home: Path | None = None, out_dir: Path | None = None, 
         say(("Die Lesson liegt" if moved == 1 else f"Die {moved} Lessons liegen") + f" jetzt in {lessons / 'sent'}.")
     say("")
     say("Ohne Chat, etwa wenn dein Kontingent aufgebraucht ist, startest du dieses Fenster "
-        + ("in PowerShell mit:" if os.name == "nt" else "im Terminal mit:"))
+        + ("über den Eintrag „ppp feedback“ im Startmenü oder in PowerShell mit:" if os.name == "nt"
+           else "im Terminal mit:"))
     say("  " + terminal_line())
     say("")
 
@@ -842,8 +946,8 @@ def launch(address: str, extra: list[str]) -> list[str]:
                 "chats, a confirmation; then a mail draft to the maintainer and an Explorer window with the ZIP open.",
                 "Tell the user in one line: answer in the window, drag the ZIP into the mail and send it. Read no chat "
                 "and no ZIP; wait for the user.",
-                "Name once, in the user's language, this line that starts the same window without a chat, e.g. when the "
-                f"monthly quota is spent (PowerShell): {terminal_line()}"]
+                "Name once, in the user's language, how to start the same window without a chat, e.g. when the "
+                f"monthly quota is spent: the entry 'ppp feedback' in the Start menu, or in PowerShell: {terminal_line()}"]
     shown = " ".join(f'"{c}"' if " " in c else c for c in cmd)
     return ["RUN BY THE USER: no window here (only on Windows). The user runs this line in a terminal and answers there:",
             shown]

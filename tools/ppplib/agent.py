@@ -1,7 +1,8 @@
 """The core rules of ppp: one source (plugin/com.github.copilot/agents/ppp.agent.md) for VS Code and Claude Code.
 
 VS Code loads it as the plugin agent ppp (PLUGIN PL-4, PL-17); Claude Code gets the same text from the SessionStart
-hook (PL-5). The tool call comes from the hook and is kept in ~/.ppp/tool-call.txt for sessions without hooks (PL-16).
+hook (PL-5). The tool call comes from the hook and is kept in ~/.ppp/tool-call.txt for sessions without hooks (PL-16);
+beside it the starter ~/.ppp/ppp.py runs the current copy, a fixed line for a terminal without a chat (since 0.34.13).
 Before 0.2.0 `ppp setup` copied the agent to ~/.copilot/agents/; such a copy would hide the plugin agent.
 Personal settings: ~/.ppp/settings.json (ARBEITSWEISE A-14). The environment variable PPP_HOME, when set and not empty,
 names another folder for ~/.ppp (for trials and tests; the ordinary user does not set it).
@@ -38,6 +39,7 @@ def home_folder() -> Path:
 PPP_HOME = home_folder()
 SETTINGS = PPP_HOME / "settings.json"
 TOOL_CALL = PPP_HOME / "tool-call.txt"
+STARTER = PPP_HOME / "ppp.py"  # runs tools/ppp.py of the current copy: a fixed path although the copy moves (0.34.13)
 PYTHON_FILE = PPP_HOME / "python.txt"  # the Python for the hooks and the tool call on Windows (PL-27)
 HOOKS_SEEN = PPP_HOME / "hooks-seen.json"  # when a SessionStart hook of each tool ran last (PL-27, ppp setup --check)
 MARKETPLACE = "portolasas/ppp-plugin"
@@ -113,36 +115,58 @@ def _same_file(a: str, b: str) -> bool:
 _PLAIN = re.compile(r"[A-Za-z0-9_./:-]+")  # a path that PowerShell, cmd and bash all take unquoted
 
 
-def tool_command(shell: str = "powershell") -> str:
-    """The call of the command line with absolute paths, as the agent uses it in a terminal. On Windows `python` when it
-    starts the recorded Python (or this one); otherwise that Python by its path, for a conda or mamba environment
-    outside PATH (PL-27). A plain path with forward slashes works in PowerShell, cmd and bash; any other is quoted for
-    the given shell: `& "…"` for PowerShell, the terminal of the agent in VS Code (also tool-call.txt), `"…"` for bash,
-    the shell tool of Claude Code."""
+def python_call(shell: str = "powershell") -> str:
+    """The Python part of a call. On Windows `python` when it starts the recorded Python (or this one); otherwise that
+    Python by its path, for a conda or mamba environment outside PATH (PL-27). A plain path with forward slashes works in
+    PowerShell, cmd and bash; any other is quoted for the given shell: `& '…'` for PowerShell, the terminal of the agent
+    in VS Code (also tool-call.txt), `"…"` for bash, the shell tool of Claude Code."""
     if sys.platform == "win32":
         exe = recorded_python() or sys.executable
         on_path = shutil.which("python")
         if not exe or (on_path and not _store_stub(on_path) and _same_file(on_path, exe)):
-            return f'python -I "{TOOL}"'
+            return "python"
         exe = Path(exe).as_posix()
         if _PLAIN.fullmatch(exe):
-            return f'{exe} -I "{TOOL}"'
+            return exe
         if shell == "posix":
-            return '"' + exe.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + f'" -I "{TOOL}"'
-        return "& '" + exe.replace("'", "''") + f"' -I \"{TOOL}\""
-    exe = "python3" if shutil.which("python3") else "python"
-    return f'{exe} -I "{TOOL}"'
+            return '"' + exe.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '"'
+        return "& '" + exe.replace("'", "''") + "'"
+    return "python3" if shutil.which("python3") else "python"
+
+
+def tool_command(shell: str = "powershell") -> str:
+    """The call of the command line with absolute paths, as the agent uses it in a terminal."""
+    return f'{python_call(shell)} -I "{TOOL}"'
+
+
+def starter_text() -> str:
+    """The starter ~/.ppp/ppp.py: it runs tools/ppp.py of this copy with the arguments it gets. A file that python.exe
+    runs, like the hooks; nothing reads a file into a shell (no Invoke-Expression or eval, review 12.12.2026)."""
+    return ("# Starter of ppp: runs the current copy of the plugin. The hooks and ppp setup rewrite it; do not edit.\n"
+            "import runpy\nimport sys\n\n"
+            f"TOOL = {str(TOOL)!r}\n\n"
+            "try:\n"
+            "    open(TOOL, 'rb').close()\n"
+            "except OSError:\n"
+            "    sys.exit('ppp: ' + TOOL + ' is gone. Start a chat with ppp once, or run ppp setup, then try again.')\n"
+            "sys.argv[0] = TOOL\n"
+            "runpy.run_path(TOOL, run_name='__main__')\n")
+
+
+def _keep(path: Path, text: str) -> None:
+    try:
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            PPP_HOME.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+    except (OSError, UnicodeDecodeError):
+        pass
 
 
 def write_tool_call() -> None:
-    """Keeps the tool call of this copy of the plugin in ~/.ppp/tool-call.txt for sessions without hooks (PL-16)."""
-    call = tool_command() + "\n"
-    try:
-        if not TOOL_CALL.is_file() or TOOL_CALL.read_text(encoding="utf-8") != call:
-            PPP_HOME.mkdir(parents=True, exist_ok=True)
-            TOOL_CALL.write_text(call, encoding="utf-8", newline="\n")
-    except OSError:
-        pass
+    """Keeps the tool call of this copy of the plugin in ~/.ppp/tool-call.txt for sessions without hooks (PL-16) and the
+    starter ~/.ppp/ppp.py for a terminal without a chat (0.34.13)."""
+    _keep(TOOL_CALL, tool_command() + "\n")
+    _keep(STARTER, starter_text())
 
 
 def note_hook(tool: str, now=None) -> None:
@@ -206,7 +230,13 @@ def setup() -> list[str]:
     if python:
         lines += [f"Python for the VS Code hooks and the tool call: {python} (kept in {PYTHON_FILE}; run ppp setup "
                   "with another Python to change it)"]
-    lines += [f"Tool call: {tool_command()} (kept in {TOOL_CALL})", "",
+    lines += [f"Tool call: {tool_command()} (kept in {TOOL_CALL})"]
+    if sys.platform == "win32":
+        from .feedback import write_shortcut
+        link = write_shortcut()
+        lines += [f"Start menu: 'ppp feedback' opens the window of ppp feedback without a chat ({link})" if link else
+                  "Start menu: the entry 'ppp feedback' could not be written; the line of ppp feedback still works"]
+    lines += ["",
               f"VS Code: Settings > chat.plugins.marketplaces > 'Add Item' > {MARKETPLACE} (if not there yet;",
               "or Customizations > Browse > Configure Marketplaces > Add Marketplace), install ppp from the marketplace,",
               "then 'Developer: Reload Window' and choose the agent 'ppp' once in the agent picker (it stays chosen)."]

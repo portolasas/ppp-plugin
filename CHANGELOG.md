@@ -2,6 +2,10 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.13 (2026-12-12)
+- ppp feedback ohne Chat ohne Invoke-Expression: die Zeile ruft mit python.exe den Starter ~/.ppp/ppp.py, den die Hooks und ppp setup neben tool-call.txt aktuell halten (bis 0.34.12 Invoke-Expression bzw. eval auf den Inhalt von tool-call.txt, gegen die Regel am Firmenrechner: kein iex aus Dateien; Entscheidung des Nutzers 12.12.2026)
+- Eintrag ppp feedback im Startmenü: ppp setup legt ihn an, sonst der erste Aufruf von ppp feedback aus einem Chat; eine Verknüpfung auf python.exe mit dem Starter, geschrieben über ctypes ohne PowerShell
+
 ## 0.34.12 (2026-12-12)
 - bi-deneb und bi-design kommen aus dem eigenen Repo `portolasas/bi-design`, mit eigenen Versionen (bi-design 2.14.0, bi-deneb 1.0.0); `tools/release.py` nimmt sie aus dem Klon `../bi-design`, lässt dort ihre Tests laufen und veröffentlicht sie wie bisher in diesem Marktplatz (PLUGIN PL-31). Für Nutzer ändert sich nichts.
 - Im Entwicklungs-Klon findet ppp `bippt`, die Word-Vorlage und die Pakete von bi-design auch im Klon `../bi-design`.

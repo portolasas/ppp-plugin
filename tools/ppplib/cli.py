@@ -1201,6 +1201,10 @@ def cmd_feedback(a) -> int:
     home = Path(a.home).expanduser() if a.home else None
     out = Path(a.out).expanduser() if a.out else None
     if not a.here:
+        if os.name == "nt":  # the entry in the Start menu for a computer that ran ppp setup before 0.34.13
+            menu = feedback.start_menu()
+            if menu and not (menu / feedback.SHORTCUT_NAME).is_file():
+                feedback.write_shortcut(menu)
         extra = [*(["--home", str(home)] if home else []), *(["--out", str(out)] if out else []),
                  *(["--no-mail"] if a.no_mail else []), *(["--outlook", a.outlook] if a.outlook else []),
                  *(["--part-mb", f"{a.part_mb:g}"] if a.part_mb != feedback.PART_MB else [])]

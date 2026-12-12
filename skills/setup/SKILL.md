@@ -6,7 +6,7 @@ description: Setup of ppp on this computer - checks what ppp needs (Python, git,
 # Set up ppp on this computer
 
 The commands of `ppp setup` (outside a ppp project, `ppp` is the session's `Tool call`, else the line in `~/.ppp/tool-call.txt`, else `tools/ppp.py` two folders above this skill's folder, run with the user's Python):
-- without an option it records the Python it runs in for the hooks and the tool call (`~/.ppp/python.txt`, `~/.ppp/tool-call.txt`; Windows), prints the installation guide of a new computer and checks.
+- without an option it records the Python it runs in for the hooks and the tool call (`~/.ppp/python.txt`, `~/.ppp/tool-call.txt`; Windows), keeps the starter `~/.ppp/ppp.py` and, on Windows, the Start menu entry `ppp feedback`, prints the installation guide of a new computer and checks.
 - `--check` lists each part ppp uses with `ok` or `missing` and the command that needs it, and `ppp version` with `update` and the way to it when a newer release is out; it changes nothing.
 - `--install` installs the missing Python packages with pip into the Python that runs ppp, then the ffmpeg of Playwright, and checks again.
 - `--install` and `--vscode` record the Python they run in when none is recorded yet; a recorded one stays.
