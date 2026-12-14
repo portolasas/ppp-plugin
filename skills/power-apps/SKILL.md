@@ -14,6 +14,7 @@ Status per statement: **[B]** observed in the tenant, **[D]** documentation, not
 4. Colours only through theme roles (`BIRole`, `BIColor`, `BIFont`, `BISize` in App.Formulas; brand values from the skill bi-designer). [B]
 5. Before a screen goes to the user: `ppp canvas` ends with RESULT: OK, every warning explained.
 6. Permission checks run in the flow, not in the app. [B]
+7. Before diagnosing a fault, search `lessons/` of the project and these references with English words as well (blank, empty, combo box, delegation): the lessons are in English, and on 14.12. a search for property names and a German field name missed the lesson that had solved the same fault a week before. Then a fix found in Studio goes into the generator in the same step, or the next paste brings the fault back (PAPPS-20261207-WIN-01). [B]
 
 ## References
 | Topic | File |

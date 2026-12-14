@@ -1053,8 +1053,8 @@ def cmd_archive(a) -> int:
 
 
 def cmd_checkpoint(a) -> int:
-    from . import checkpoint
-    code, lines = checkpoint.run(find_root(a.project), a.after, a.pause)
+    from . import chatguard, checkpoint
+    code, lines = checkpoint.run(find_root(a.project), a.after, a.pause, chat=chatguard.for_checkpoint())
     print("\n".join(lines))
     return code
 
@@ -1813,3 +1813,6 @@ def main(argv: list[str] | None = None) -> int:
     except (ToolError, OSError) as ex:  # file errors too, as one line instead of a traceback
         print(f"ERROR: {ex}", file=sys.stderr)
         return 2
+    finally:    # after every command, also a failed one: whether this chat should end (chatguard, 14.12.)
+        from . import chatguard
+        chatguard.after_command(args)

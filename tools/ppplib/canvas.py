@@ -235,6 +235,37 @@ def plain_scalars(lines: list[str]) -> list[tuple[int, str, str]]:
     return out
 
 
+# SharePoint columns a list brings without being made: Studio put ComplianceAssetId into DisplayFields and SearchFields
+# when a combo box was pasted (a pilot project, 14.12.); the rows then show blank
+SYSTEM_COLUMNS = re.compile(r"^(ComplianceAssetId|_Compliance\w*|_IsRecord|_UIVersionString|_ModerationStatus|"
+                            r"OData__\w+|ItemChildCount|FolderChildCount|AppAuthor|AppEditor|LinkTitle\w*|DocIcon|"
+                            r"FileLeafRef|FileRef|FSObjType|SortBehavior)$", re.I)
+
+
+def _combo_box(short: str, x: dict, props: dict, sources: re.Pattern | None, rep: Report) -> None:
+    """Blank rows in a combo box (PAPPS-20261207-WIN-01): a system column as the shown or searched field, or a classic
+    combo box bound to the list itself. Solved on 7.12. with a projection to the shown column; lost again on 14.12.,
+    when the screen was pasted anew without it."""
+    where = f"{short} :: {x['name']}"
+    for key, label in (("displayfields", "DisplayFields"), ("searchfields", "SearchFields")):
+        named = re.findall(r'"([^"]+)"', props.get(key, ""))
+        system = [name for name in named if SYSTEM_COLUMNS.match(name)]
+        if system:
+            rep.error(f"{where} :: {label} names the SharePoint system column "
+                      f"{system[0]}: the rows show blank; write [\"Title\"] or the column meant (PAPPS-20261207-WIN-01)")
+    if not x["type"].lower().startswith("classic/combobox@") or not sources:
+        return
+    items = re.sub(r'"([^"]|"")*"', '""', props.get("items", ""))
+    if not items or re.search(r"\bForAll\(", items, re.I):
+        return
+    source = next((name for name in re.findall(r"'[^']+'|\b[A-Za-z_][A-Za-z0-9_]*\b", items) if sources.match(name)), None)
+    if source:
+        rep.warn(f"{where} :: Items reads {source} itself: a classic combo box bound to a SharePoint list showed blank, "
+                 f"unselectable rows (twice, 7.12. and 14.12.). Project the column: Items =ForAll(SortByColumns({source}, "
+                 f"\"Title\") As entry, {{Title: entry.Title}}), DisplayFields =[\"Title\"], DefaultSelectedItems "
+                 "=Filter(Self.Items, Title = <record>.<field>) (PAPPS-20261207-WIN-01)")
+
+
 def check(files: list[Path], versions: set[str] | None, sources: re.Pattern | None, rep: Report) -> tuple[int, int]:
     """Findings into the report; returns (controls, formulas)."""
     n_ctl = n_fx = 0
@@ -338,6 +369,7 @@ def check(files: list[Path], versions: set[str] | None, sources: re.Pattern | No
                 rep.error(f"{short} :: {x['name']} :: SearchItems is not part of the Source Code schema; the paste fails "
                           "with PA2108 (PAPPS-20261024-WIN-01)")
             if "combobox@" in x["type"].lower():
+                _combo_box(short, x, props_lower, sources, rep)
                 rep.info(f"{short} :: {x['name']} :: combo box: check DisplayFields after every paste; with a collection "
                          "as Items prefer a checkbox list (PAPPS-20260930-MAC-01)")
     if sources and filters and not matched:

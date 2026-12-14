@@ -75,7 +75,8 @@ def _first_package_done(root: Path) -> bool:
     return archive.is_dir() and any(p.is_dir() and not p.name.startswith(".") for p in archive.iterdir())
 
 
-def run(root: Path, after: str | None, pause: bool, now: datetime | None = None) -> tuple[int, list[str]]:
+def run(root: Path, after: str | None, pause: bool, now: datetime | None = None, chat=None) -> tuple[int, list[str]]:
+    """chat: what the log of the running chat says (chatguard.Chat), or None when ppp found none."""
     config = load_config(root)
     mode = config.get("mode")
     quick = mode == "quick"
@@ -128,12 +129,24 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None)
                    f"reached, then go on: {step}")
         new_chat = None
     else:
-        new_chat = kind in ("package", "quick") or (kind == "pause" and not (mode == "small" and not _first_package_done(root)))
+        # after a break mode small goes on in the same chat only before the first package and only in a short chat
+        # after a short break, as the log shows; without a log a new chat (user, 14.12.: the colleague's chat of
+        # 10.–14.12. was told "Continue here" for four days)
+        from . import chatguard
+        short = (chat is not None and chatguard.short(chat, (now or datetime.now()).astimezone())
+                 and not chatguard.elsewhere(chat, root))
+        new_chat = kind in ("package", "quick") or (kind == "pause" and not (
+            mode == "small" and not _first_package_done(root) and short))
         answers = '"New chat (recommended)", "Continue here"' if new_chat else '"Continue here (recommended)", "New chat"'
         out.append(f"CARD: a stopping-point card with what was reached, the next step ({step}), the model for it "
                    f"({MODEL[kind]}) and the answers {answers}."
                    + (" Recommend \"New chat\" instead when this chat is long (a summary happened, or hours of work)."
                       if not new_chat else ""))
+        why = chatguard.reasons(chat, root, (now or datetime.now()).astimezone()) if chat is not None else []
+        if why:
+            out.append("FROM THE LOG OF THIS CHAT, say it on the card: " + "; ".join(why) + "."
+                       + (" Without the agent ppp the user picks it in the agent picker, in this chat or the new one."
+                          if chat.agent != "ppp" else ""))
     if new_chat is not None:
         folder = root.resolve()
         prompt = (f"Project {config.get('name') or folder.name} in {folder}: read STATE.md and go on with the next step: {step}"
