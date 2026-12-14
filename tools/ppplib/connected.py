@@ -217,7 +217,8 @@ def connect(root: Path, name: str | None = None, role: str | None = None, *, off
 
 def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) -> list[str]:
     """ppp connect --pac-direct deny|allow [--confirmed CODE] (LEITPLANKEN L-5): the user's choice for pac calls
-    against the tenant outside the ppp commands, which the hook stops by default. allow only with the code of its card,
+    against the tenant outside the ppp commands, which the hook stops by default where hooks run; where they do not
+    (VS Code of an organisation that manages them, 14.12.), deny is a rule of the agent, not a lock. allow only with the code of its card,
     so the refusal of the hook is no way for the agent to unlock itself (review 26.11.); deny removes the field and
     needs none. ask is gone: the agents view of VS Code did not ask (probe 27.11.)."""
     if value not in tenant.PAC_DIRECT:
@@ -231,7 +232,7 @@ def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) 
                                f"pacDirect {value} lets each run "
                                "direct pac call against the tenant (export, import, delete, settings), without the checks of "
                                "ppp export and ppp import (the right solution, no drift, a backup first); the answers "
-                               f"\"pacDirect {value}\" and \"Keep the guard\". After \"pacDirect {value}\": "
+                               f"\"pacDirect {value}\" and \"Keep deny\". After \"pacDirect {value}\": "
                                f"{cards.ASK}.", confirmed, [value, config.get("pacDirect", "deny")])
         if not ok:
             return out.getvalue().rstrip("\n").splitlines()
@@ -239,7 +240,8 @@ def set_pac_direct(root: Path, value: str, confirmed: bool | str | None = None) 
     if value != "deny":
         config["pacDirect"] = value
     importlog.write_json(path, config)
-    effect = {"deny": "the hook stops pac calls against the tenant outside the ppp commands (the default)",
+    effect = {"deny": "pac calls against the tenant go through the ppp commands only (the default); a hook stops a "
+                      "direct call only where hooks run (ppp setup --check), elsewhere it is a rule, not a lock",
               "allow": "pac calls against the tenant run directly, without the checks of the ppp commands"}[value]
     hint = solution.pac_hint() if value == "allow" else ""
     return [f"pacDirect {value}: {effect}{hint}.",

@@ -2,6 +2,11 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.15 (2026-12-14)
+- tool-call.txt nennt den Starter ~/.ppp/ppp.py statt einer Kopie; der Pfad bleibt gleich, auch wenn VS Code nach einem Update den alten Ordner löscht. Fehlt die Kopie des Starters, startet er die neueste Kopie aus demselben Marktplatz-Ordner oder aus dem Copilot-Runtime, und diese schreibt den Starter neu (Konzept ohne Hooks, M1)
+- Weiterleitung und ppp check nennen eine neuere Kopie nur aus den Quellen von ppp (Marktplatz portolasas/ppp-plugin unter agentPlugins, sein Spiegel, ~/.copilot/installed-plugins/ppp/ppp, neben der eigenen Kopie); ein gleichnamiges Plugin eines anderen Marktplatzes wird nicht Ziel (Zweitprüfung 14.12.)
+- Ehrliche Texte zur pac-Sperre: ppp connect --pac-direct, die Warnung zu pacDirect ask, README, Skill package (connected.md) und Doku 02 und 06 sagen, dass der Hook einen direkten pac-Aufruf nur dort abweist, wo Hooks laufen; wo die Organisation sie abschaltet, ist deny eine Regel des Agenten, kein Schloss (M5; die Lagezeile folgt mit der nächsten festen Probe). Die Karte antwortet mit "Keep deny" statt "Keep the guard"
+
 ## 0.34.14 (2026-12-14)
 - ppp setup --install unter Linux mit dem Python des Systems (PEP 668, z. B. Debian 13): pip bricht auch mit --user an externally-managed-environment ab; ppp bleibt bei --user ohne virtuelle Umgebung und ergänzt --break-system-packages nur, wenn EXTERNALLY-MANAGED neben der Standardbibliothek liegt, und sagt es in der Ausgabe
 - ppp osts ohne VS Code: nach PPP_TYPESCRIPT und VS Code sucht ppp ein TypeScript in ~/.local/lib/ppp-typescript (npm install --prefix ~/.local/lib/ppp-typescript typescript@6), dann im globalen Ordner von npm (npm root -g)

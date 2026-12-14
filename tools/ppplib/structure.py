@@ -604,7 +604,7 @@ def _validate_config(config: dict, rep: Report) -> None:
     if "teamId" in config and not (isinstance(config["teamId"], str) and re.fullmatch(r"[0-9a-f]{8}", config["teamId"])):
         rep.error(f"S project.json: teamId {config['teamId']!r} is not the ID ppp projects --share wrote (8 hex digits)")
     if config.get("pacDirect") == "ask":    # 0.28.3 offered it; the agents view of VS Code did not ask (probe 27.11.)
-        rep.warn("project.json: pacDirect ask is gone: the agents view of VS Code ran pac without asking. The hook "
+        rep.warn("project.json: pacDirect ask is gone: the agents view of VS Code ran pac without asking. ppp "
                  "counts it as deny. Ask the user on a card: ppp connect --pac-direct deny, or allow on its own card")
     elif "pacDirect" in config and config["pacDirect"] not in tenant.PAC_DIRECT:
         rep.error(f"S project.json: pacDirect {config['pacDirect']!r} is not one of deny, allow")

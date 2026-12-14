@@ -30,8 +30,9 @@ SETTINGS = {
     "diffEditor.maxComputationTime": 0,           # diffs of large solution XML would stop otherwise
     "terminal.integrated.initialHint": False,
     "chat.viewSessions.orientation": "stacked",
-    # new agent sessions start with Allow All, tool calls run without asking (user, 17.11.); the hooks of ppp still
-    # refuse a direct pac call, and decisions still come as cards; an organisation that disables auto approval wins
+    # new agent sessions start with Allow All, tool calls run without asking (user, 17.11.); where hooks run, the hook of
+    # ppp still refuses a direct pac call (not where the organisation manages hooks, 14.12.), and decisions still come
+    # as cards; an organisation that disables auto approval wins
     "chat.defaultConfiguration": {"mode": "interactive", "approvals": "allowAll"},
 }
 # The model of the chat in the normal window is UI state, not a setting (export of the user's profile, 17.11.): the

@@ -141,16 +141,41 @@ def tool_command(shell: str = "powershell") -> str:
 
 def starter_text() -> str:
     """The starter ~/.ppp/ppp.py: it runs tools/ppp.py of this copy with the arguments it gets. A file that python.exe
-    runs, like the hooks; nothing reads a file into a shell (no Invoke-Expression or eval, review 12.12.2026)."""
+    runs, like the hooks; nothing reads a file into a shell (no Invoke-Expression or eval, review 12.12.2026).
+    tool-call.txt names it since 0.34.15, so the line stays valid when the copy moves. When the copy is gone (VS Code
+    removed the folder after an update), it runs the newest copy of the same source folder or of the Copilot runtime
+    instead; that copy then writes the starter anew (ppp.py, write_tool_call). Standard library only."""
     return ("# Starter of ppp: runs the current copy of the plugin. The hooks and ppp setup rewrite it; do not edit.\n"
-            "import runpy\nimport sys\n\n"
-            f"TOOL = {str(TOOL)!r}\n\n"
-            "try:\n"
-            "    open(TOOL, 'rb').close()\n"
-            "except OSError:\n"
-            "    sys.exit('ppp: ' + TOOL + ' is gone. Start a chat with ppp once, or run ppp setup, then try again.')\n"
+            "import glob\nimport json\nimport os\nimport re\nimport runpy\nimport sys\n\n"
+            f"TOOL = {str(TOOL)!r}\n"
+            f"PLACES = {[str(TOOL.parent.parent.parent / '*'), str(COPILOT_PLUGINS / MARKETPLACE_NAME / 'ppp')]!r}\n\n\n"
+            "def newest():\n"
+            "    best = (None, ())\n"
+            "    for folder in (f for place in PLACES for f in glob.glob(place)):\n"
+            "        try:\n"
+            "            with open(os.path.join(folder, 'plugin.json'), encoding='utf-8') as f:\n"
+            "                data = json.load(f)\n"
+            "        except (OSError, ValueError):\n"
+            "            continue\n"
+            "        tool = os.path.join(folder, 'tools', 'ppp.py')\n"
+            "        version = data.get('version') if isinstance(data, dict) else None\n"
+            "        if data.get('name') == 'ppp' and isinstance(version, str) and os.path.isfile(tool):\n"
+            "            key = tuple(int(n) for n in re.findall(r'\\d+', version)[:3])\n"
+            "            if key > best[1]:\n"
+            "                best = (tool, key)\n"
+            "    return best[0]\n\n\n"
+            "if not os.path.isfile(TOOL):\n"
+            "    TOOL = newest() or sys.exit('ppp: ' + TOOL + ' is gone and no other copy of ppp was found. Start a chat '\n"
+            "                                'with ppp once, or run ppp setup, then try again.')\n"
+            f"    os.environ[{FORWARDED!r}] = 'starter'  # the copy found writes this starter anew\n"
             "sys.argv[0] = TOOL\n"
             "runpy.run_path(TOOL, run_name='__main__')\n")
+
+
+def starter_call(shell: str = "powershell") -> str:
+    """The call of tool-call.txt: the starter by its absolute path (0.34.15). The hook output and ppp setup keep naming
+    this copy itself (tool_command)."""
+    return f'{python_call(shell)} -I "{STARTER}"'
 
 
 def _keep(path: Path, text: str) -> None:
@@ -164,9 +189,10 @@ def _keep(path: Path, text: str) -> None:
 
 def write_tool_call() -> None:
     """Keeps the tool call of this copy of the plugin in ~/.ppp/tool-call.txt for sessions without hooks (PL-16) and the
-    starter ~/.ppp/ppp.py for a terminal without a chat (0.34.13)."""
-    _keep(TOOL_CALL, tool_command() + "\n")
+    starter ~/.ppp/ppp.py for a terminal without a chat (0.34.13). Since 0.34.15 tool-call.txt names the starter, not
+    this copy: without hooks nobody rewrites the file after an update, and VS Code may remove the old folder (14.12.)."""
     _keep(STARTER, starter_text())
+    _keep(TOOL_CALL, starter_call() + "\n")
 
 
 def note_hook(tool: str, now=None) -> None:
@@ -230,7 +256,8 @@ def setup() -> list[str]:
     if python:
         lines += [f"Python for the VS Code hooks and the tool call: {python} (kept in {PYTHON_FILE}; run ppp setup "
                   "with another Python to change it)"]
-    lines += [f"Tool call: {tool_command()} (kept in {TOOL_CALL})"]
+    lines += [f"Tool call: {tool_command()} (for sessions without hooks {TOOL_CALL} names the starter {STARTER}, "
+              "which runs the current copy)"]
     if sys.platform == "win32":
         from .feedback import write_shortcut
         link = write_shortcut()
@@ -336,13 +363,32 @@ def update_way(plugin: Path = PLUGIN) -> str:
 
 
 COPILOT_PLUGINS = Path.home() / ".copilot" / "installed-plugins"
+MARKETPLACE_NAME = "ppp"  # the name of ppp's marketplace (tools/release.py): the Copilot runtime keeps <marketplace>/<plugin>
+
+
+# Folders under agentPlugins/ that hold copies of ppp: its marketplace (…-github-com-portolasas-ppp-plugin, also
+# github.com-portolasas-ppp-plugin) and the mirror of the Copilot runtime (…-copilot-installed-plugins-ppp-ppp)
+TRUSTED_SOURCES = ("portolasas-ppp-plugin", "installed-plugins-ppp-ppp")
+
+
+def _trusted(folder: Path, plugin: Path = PLUGIN) -> bool:
+    """A copy another copy may hand a command to: beside this one (the same source), in a folder of ppp's marketplace
+    or its mirror under agentPlugins, or ~/.copilot/installed-plugins/ppp/ppp. Not a plugin of another marketplace that
+    calls itself ppp, nor a copy someone put somewhere with a higher version (review of 14.12.)."""
+    if folder.parent == plugin.parent:
+        return True
+    if folder == COPILOT_PLUGINS / MARKETPLACE_NAME / "ppp":
+        return True
+    source = folder.parent.name.lower()
+    return folder.parent.parent != COPILOT_PLUGINS and any(name in source for name in TRUSTED_SOURCES)
 
 
 def newer_copy(plugin: Path = PLUGIN) -> tuple[str, Path] | None:
     """(version, folder) of another installed copy of ppp newer than this one, by its plugin.json. VS Code keeps each
     copy in its own folder agentPlugins/<source>/<id>/, so an old copy can stay beside the new one; a colleague's agent
     called ppp.py by a path from a summary of the chat and ran the old copy after the update (4.12.). Looks beside this
-    copy, one level further up and in ~/.copilot/installed-plugins."""
+    copy, one level further up and in ~/.copilot/installed-plugins, only in folders of ppp's own sources (_trusted):
+    forward runs the copy it finds, and that copy writes tool-call.txt on itself (review of 14.12.)."""
     best = None
     for root, pattern in ((plugin.parent, "*/plugin.json"), (plugin.parent.parent, "*/*/plugin.json"),
                           (COPILOT_PLUGINS, "*/*/plugin.json")):
@@ -351,6 +397,8 @@ def newer_copy(plugin: Path = PLUGIN) -> tuple[str, Path] | None:
         except OSError:
             continue
         for manifest in manifests:
+            if not _trusted(manifest.parent, plugin):
+                continue
             try:
                 data = json.loads(manifest.read_text(encoding="utf-8"))
             except (OSError, ValueError):
