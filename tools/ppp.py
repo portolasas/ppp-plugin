@@ -5,6 +5,7 @@ so the package next to this file is added explicitly.
 
 An old copy hands the command to the newest installed copy (agent.forward, decision of the user 14.12.2026); the copy
 started that way renews ~/.ppp/tool-call.txt and the starter, so the next call without a hook goes to it directly.
+The newest copy, started directly, renews both too when they name another copy (agent.heal_tool_call, 14.12.2026).
 """
 import os
 import sys
@@ -22,4 +23,5 @@ if __name__ == "__main__":
         code = agent.forward(sys.argv[1:])
         if code is not None:
             sys.exit(code)
+        agent.heal_tool_call()   # the newest copy: a tool-call.txt that names an old one points to the starter again
     sys.exit(main())

@@ -444,6 +444,32 @@ def forward(argv: list[str], plugin: Path = PLUGIN, run=subprocess.run) -> int |
         return None     # the newer copy did not start: this one runs the command as before
 
 
+def heal_tool_call(plugin: Path = PLUGIN) -> bool:
+    """The newest copy renews tool-call.txt and the starter when they name something else, on any command (decision of
+    the user 14.12.2026). Reason: company computer 14.12., tool-call.txt named the copy of 03.12. (0.31.0), which has
+    no forward; the agent takes that file before the newest copy, and only ppp setup of the newest copy rewrote it, so
+    every chat reported 0.31.0 although 0.34.15 was installed and had run ppp feedback. True when it wrote. Not when the
+    file is missing (the agent then finds the newest copy itself), not in a clone, not when a newer copy is installed,
+    not with PPP_NO_FORWARD=1 (tests)."""
+    if os.environ.get("PPP_NO_FORWARD") or (plugin / ".git").exists() or (plugin.parent / ".git").exists():
+        return False
+    try:
+        if not TOOL_CALL.is_file():
+            return False
+        current = TOOL_CALL.read_text(encoding="utf-8")
+        starter = STARTER.read_text(encoding="utf-8") if STARTER.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        return False
+    if current == starter_call() + "\n" and starter == starter_text():
+        return False
+    if newer_copy(plugin):
+        return False    # forward did not start that copy: this old one must not become the target
+    write_tool_call()
+    print(f"ppp: {TOOL_CALL} named another copy; it now names the starter {STARTER}, which runs {VERSION}",
+          file=sys.stderr)
+    return True
+
+
 def newer_copy_note(plugin: Path = PLUGIN) -> str | None:
     found = newer_copy(plugin)
     if not found:

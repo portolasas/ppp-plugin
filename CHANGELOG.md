@@ -2,6 +2,9 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.16 (2026-12-14)
+- Die neueste Kopie schreibt ~/.ppp/tool-call.txt und den Starter bei jedem Befehl neu, wenn sie eine andere Kopie nennen (agent.heal_tool_call). Anlass: Am Firmenrechner nannte tool-call.txt am 14.12. noch die Kopie vom 03.12. (0.31.0, ohne Weiterleitung). Der Agent nimmt die Datei vor der neuesten Kopie, deshalb meldete jeder Chat 0.31.0, obwohl 0.34.15 installiert war und ppp feedback ausgeführt hatte (Entscheidung des Nutzers 14.12.2026). Nicht, wenn die Datei fehlt, nicht in einem Klon, nicht, wenn eine neuere Kopie installiert ist.
+
 ## 0.34.15 (2026-12-14)
 - tool-call.txt nennt den Starter ~/.ppp/ppp.py statt einer Kopie; der Pfad bleibt gleich, auch wenn VS Code nach einem Update den alten Ordner löscht. Fehlt die Kopie des Starters, startet er die neueste Kopie aus demselben Marktplatz-Ordner oder aus dem Copilot-Runtime, und diese schreibt den Starter neu (Konzept ohne Hooks, M1)
 - Weiterleitung und ppp check nennen eine neuere Kopie nur aus den Quellen von ppp (Marktplatz portolasas/ppp-plugin unter agentPlugins, sein Spiegel, ~/.copilot/installed-plugins/ppp/ppp, neben der eigenen Kopie); ein gleichnamiges Plugin eines anderen Marktplatzes wird nicht Ziel (Zweitprüfung 14.12.)
