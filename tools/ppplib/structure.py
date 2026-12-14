@@ -726,7 +726,9 @@ def _numbered(root: Path, entries: list[str], where: str, rep: Report, suffix: s
     """Names NNN-name: ppp new counts on, ppp reads only these as packages and decisions. A number twice among the
     active packages is an error, since ppp archive and the package by number then fail; the rest a warning."""
     numbers: dict[str, str] = {}
-    for e in entries:
+    # sorted, the active packages first: the same findings on every file system (iterdir follows it), and two
+    # active ones with one number stay an error even when an archived one sorts between them
+    for e in sorted(entries, key=lambda e: (e not in active, e)):
         stem = e[:-len(suffix)] if suffix and e.endswith(suffix) else e
         m = NUMBERED.match(stem) if (not suffix or e.endswith(suffix)) else None
         if not m:
@@ -1205,8 +1207,9 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
         for name in sorted(leftovers):
             rep.warn(f"S changes/{name}/: a leftover without files, no package (a pull that archived the package leaves it); "
                      "ppp archive --leftovers removes it")
-        entries = [p.name for p in changes.iterdir() if not p.name.startswith(".") and p.name != "archive" and p.name not in leftovers]
-        archived = [p.name for p in (changes / "archive").iterdir() if not p.name.startswith(".")] if (changes / "archive").is_dir() else []
+        # sorted: iterdir gives the order of the file system (ext4 differs from NTFS and APFS), the findings do not
+        entries = sorted(p.name for p in changes.iterdir() if not p.name.startswith(".") and p.name != "archive" and p.name not in leftovers)
+        archived = sorted(p.name for p in (changes / "archive").iterdir() if not p.name.startswith(".")) if (changes / "archive").is_dir() else []
         _numbered(root, entries + archived, "changes", rep, active=frozenset(entries))
         for name in entries + archived:
             folder = changes / name if name in entries else changes / "archive" / name
@@ -1223,7 +1226,7 @@ def check(root: Path, *notes: str | None, settings_publisher: str | None = None)
                              if f == "proposal.md" else f"S {gitutil.rel(root, folder)}/{f} missing")
     decisions = root / "decisions"
     if decisions.is_dir():
-        _numbered(root, [p.name for p in decisions.iterdir() if not p.name.startswith(".")], "decisions", rep, ".md")
+        _numbered(root, sorted(p.name for p in decisions.iterdir() if not p.name.startswith(".")), "decisions", rep, ".md")
     specs = root / "specs"
     if specs.is_dir():
         for p in sorted(specs.iterdir()):

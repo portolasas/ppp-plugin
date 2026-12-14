@@ -1,6 +1,6 @@
 # Working locally: ppp osts
 
-`ppp osts` runs the Node and the TypeScript that come with VS Code (`Code.exe` with `ELECTRON_RUN_AS_NODE=1`, on the Mac its Electron); nothing to install. `PPP_NODE` (node or Code.exe) and `PPP_TYPESCRIPT` (typescript.js) override them. The ExcelScript API comes from Microsoft's typings in the plugin (`tools/osts/office-scripts-docs.d.ts`, THIRD_PARTY.md).
+`ppp osts` runs the Node and the TypeScript that come with VS Code (`Code.exe` with `ELECTRON_RUN_AS_NODE=1`, on the Mac its Electron); nothing to install. `PPP_NODE` (node or Code.exe) and `PPP_TYPESCRIPT` (typescript.js) override them. Without VS Code (a Linux computer, a server): `node` on the PATH and a TypeScript 6 in `~/.local/lib/ppp-typescript` (`npm install --prefix ~/.local/lib/ppp-typescript typescript@6`), else the global one of npm (`npm root -g`). TypeScript 7 and later (npm `latest` since 7.0) is native, without `lib/typescript.js`: `ppp osts` names it and asks for TypeScript 6 (tested with 6.0.3). The ExcelScript API comes from Microsoft's typings in the plugin (`tools/osts/office-scripts-docs.d.ts`, THIRD_PARTY.md).
 
 ## ppp osts check [script or folder …]
 Default: every `.ts` in `components/office-scripts/`. Per script the findings and, without errors, the signature `main(workbook, …): Result` as Power Automate sees it. Exit code 1 on errors.

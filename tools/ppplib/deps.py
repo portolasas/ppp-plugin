@@ -2,7 +2,8 @@
 
 ppp setup --check lists each part with ok or missing and what it serves; ppp setup --install installs the missing
 Python packages with pip into the Python that runs ppp (with --user outside a virtual environment, since group policies
-often block virtual environments) and the ffmpeg of Playwright. Programs (Python itself, git, pac, Edge, Word) ppp does
+often block virtual environments; a Python of the system under PEP 668 adds --break-system-packages) and the ffmpeg of
+Playwright. Programs (Python itself, git, pac, Edge, Word) ppp does
 not install: the report names where they come from; for the Git identity it names the two commands of git. Nothing here
 signs in or changes a setting.
 """
@@ -345,14 +346,22 @@ APPLOCKER = (("Microsoft-Windows-AppLocker/MSI and Script", 8007), ("Microsoft-W
 def hooks_part(run=subprocess.run) -> Part:
     """ok when a SessionStart hook of this version ran in the Agents view (~/.ppp/hooks-seen.json, PL-27). A launcher
     that AppLocker blocks says nothing: from 0.27.2 to 0.27.11 the hooks did not run on the company computer, and no log
-    showed it (18.11.). When they have not run, names the blocks AppLocker logged since this copy came."""
+    showed it (18.11.). When they have not run, names the blocks AppLocker logged since this copy came.
+    The version to match is the newest installed copy, not this one: run from an old copy (tool-call.txt of a hook that
+    last ran then), the check compared the note with its own version and said ok, though the hooks had not run since
+    the update (company computer 14.12.: ppp 0.31.0 called, 0.34.13 installed, last hook 03.12.)."""
     from . import VERSION, agent
+    newer = agent.newer_copy()
+    current = newer[0] if newer else VERSION
     seen = agent.hooks_seen().get("copilot")
     seen = seen if isinstance(seen, dict) else {}
-    if seen.get("version") == VERSION:
+    if seen.get("version") == current:
         return Part(HOOKS, HOOKS_SERVE, True, f"last run {seen.get('time')} from {seen.get('plugin')}")
-    detail = (f"last run {seen.get('time')} with {seen.get('version')}, not yet with {VERSION}" if seen.get("time")
+    detail = (f"last run {seen.get('time')} with {seen.get('version')}, not yet with {current}" if seen.get("time")
               else "no hook has run yet") + ": start a new chat with the agent ppp in the Agents view, then check again"
+    if newer:
+        detail += (f"; if they still do not run, ppp setup with {newer[1] / 'tools' / 'ppp.py'} renews "
+                   f"{agent.TOOL_CALL.name}")
     if sys.platform == "win32":
         try:
             since = (agent.PLUGIN / "plugin.json").stat().st_mtime
@@ -610,10 +619,31 @@ def report(found: list[Part]) -> list[str]:
     return lines
 
 
+def _in_venv() -> bool:
+    return sys.prefix != getattr(sys, "base_prefix", sys.prefix)
+
+
+def externally_managed() -> bool:
+    """PEP 668: the Python of the system (Debian 12 and later, Ubuntu 23.04 and later, Homebrew) carries the file
+    EXTERNALLY-MANAGED beside its standard library; pip then refuses to install outside a virtual environment, --user
+    included (externally-managed-environment). Inside a virtual environment the file does not count."""
+    if _in_venv():
+        return False
+    import sysconfig
+    try:
+        return (Path(sysconfig.get_path("stdlib")) / "EXTERNALLY-MANAGED").is_file()
+    except (OSError, TypeError, KeyError):
+        return False
+
+
 def pip_command(packages: list[str]) -> list[str]:
     command = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-U"]
-    if sys.prefix == getattr(sys, "base_prefix", sys.prefix):
+    if not _in_venv():
         command.append("--user")  # no virtual environment: group policies often block them
+        if externally_managed():
+            # the line of ppp stays --user without a virtual environment (Claude-VM, 14.12.2026): the packages go to
+            # the folder of the user (~/.local), those of the system stay as they are
+            command.append("--break-system-packages")
     return command + packages
 
 
@@ -623,6 +653,10 @@ def install(found: list[Part], run=subprocess.run) -> tuple[list[str], bool]:
     packages = [p.package for p in found if not p.ok and p.package]
     if packages:
         command = pip_command(packages)
+        if "--break-system-packages" in command:
+            lines.append("This Python belongs to the system (PEP 668, EXTERNALLY-MANAGED): pip installs with --user into "
+                         "the folder of the user (~/.local) and needs --break-system-packages for it; the packages of "
+                         "the system stay as they are.")
         lines.append("Running: " + " ".join(f'"{x}"' if " " in x else x for x in command))
         if run(command).returncode:
             lines.append("pip failed. Behind a proxy: pip config set global.proxy http://<proxy>:<port>, then again.")

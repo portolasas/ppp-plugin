@@ -29,6 +29,10 @@ OSTS_VERSION = "0.3.0"                # as Excel writes it in 2026; uploading a 
 BLOCKED = ("gruppenrichtlinie", "group policy", "blocked by your system administrator", "applocker")
 NO_RUNTIME = ("No Node for Office Scripts: ppp osts runs the Node and the TypeScript that come with VS Code (Code.exe). "
               "Install VS Code, or set PPP_NODE (node or Code.exe) and PPP_TYPESCRIPT (typescript.js).")
+# without VS Code (Claude-VM, 14.12.2026): the folder of the user where npm puts a TypeScript of its own for ppp
+OWN_TYPESCRIPT = Path.home() / ".local" / "lib" / "ppp-typescript"
+TS_INSTALL = f"npm install --prefix {OWN_TYPESCRIPT} typescript@6"
+TESTED_TS = "6.0.3"   # runner.js needs lib/typescript.js, the compiler API in JavaScript (TypeScript 6 and earlier)
 
 
 # ------------------------------------------------------------------ runtime (OS-4)
@@ -66,10 +70,61 @@ def _found_roots() -> list[Path]:
     return [p for p in ([path.parent] + list(path.parents)[:5]) if p.is_dir()] if path else []
 
 
+def _npm_root() -> Path | None:
+    """The global node_modules of npm (npm root -g), or None without npm."""
+    npm = shutil.which("npm")
+    if not npm:
+        return None
+    try:
+        out = subprocess.run([npm, "root", "-g"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                             timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = out.stdout.strip().splitlines()[-1:] if out.returncode == 0 else []
+    return Path(line[0]) if line else None
+
+
+def _package_version(package: Path) -> str:
+    try:
+        return str(json.loads((package / "package.json").read_text(encoding="utf-8")).get("version", "?"))
+    except (OSError, ValueError, AttributeError):
+        return "?"
+
+
+def _major(version: str) -> int:
+    m = re.match(r"(\d+)\.", version)
+    return int(m.group(1)) if m else 0
+
+
+def _fallback_packages() -> list[Path]:
+    """Folders of the package typescript outside VS Code: the own one of ppp, then the global one of npm."""
+    found = [OWN_TYPESCRIPT / "node_modules" / "typescript"]
+    root = _npm_root()
+    if root:
+        found.append(root / "typescript")
+    return found
+
+
+def _native(package: Path) -> ToolError:
+    return ToolError(f"TypeScript {_package_version(package)} in {package} is the native version (TypeScript 7 and later) "
+                     f"without lib/typescript.js; ppp osts needs TypeScript 6 (tested with {TESTED_TS}): {TS_INSTALL}, "
+                     "or set PPP_TYPESCRIPT to the lib/typescript.js of a TypeScript 6.")
+
+
+def _usable(ts: Path) -> Path:
+    """ts itself, or a ToolError when it is a TypeScript 7 and later (Claude-VM, 14.12.2026: npm latest is 7.0.2)."""
+    package = ts.parent.parent
+    if ts.is_file() and _major(_package_version(package)) >= 7:
+        raise _native(package)
+    return ts
+
+
 def runtime() -> tuple[list[str], dict, Path]:
-    """(command that starts Node, its environment, typescript.js)."""
+    """(command that starts Node, its environment, typescript.js): PPP_NODE and PPP_TYPESCRIPT first, then VS Code;
+    without VS Code node on PATH and a TypeScript in ~/.local/lib/ppp-typescript or in the global folder of npm."""
     node = os.environ.get("PPP_NODE")
     ts = Path(os.environ["PPP_TYPESCRIPT"]) if os.environ.get("PPP_TYPESCRIPT") else None
+    given = ts
     exe = Path(node) if node else None
     for root in _vscode_roots() + _found_roots():
         if exe and ts:
@@ -81,9 +136,27 @@ def runtime() -> tuple[list[str], dict, Path]:
         exe = Path(shutil.which("node"))
     if exe is None or not exe.is_file():
         raise ToolError(NO_RUNTIME + (f" PPP_NODE names {node}, which does not exist." if node else ""))
+    if given is not None and not given.is_file():
+        # a TypeScript 7 named by its folder or by the lib/typescript.js it no longer has
+        for package in (given, given.parent.parent):
+            if (package / "package.json").is_file() and _major(_package_version(package)) >= 7:
+                raise _native(package)
+        raise ToolError(NO_RUNTIME + f" PPP_TYPESCRIPT names {given}, which does not exist.")
+    native = None
+    if ts is None:
+        for package in _fallback_packages():
+            candidate = package / "lib" / "typescript.js"
+            if candidate.is_file() and _major(_package_version(package)) < 7:
+                ts = candidate
+                break
+            if native is None and (package / "package.json").is_file() and _major(_package_version(package)) >= 7:
+                native = package
     if ts is None or not ts.is_file():
-        raise ToolError(NO_RUNTIME + (f" PPP_TYPESCRIPT names {ts}, which does not exist." if ts else
-                                      " No typescript.js found beside VS Code."))
+        if native is not None:
+            raise _native(native)
+        raise ToolError(NO_RUNTIME + f" No typescript.js found beside VS Code, in {OWN_TYPESCRIPT} or in the global "
+                                     f"folder of npm; without VS Code: {TS_INSTALL}.")
+    ts = _usable(ts)
     env = dict(os.environ)
     if exe.stem.lower() not in ("node", "nodejs"):
         env["ELECTRON_RUN_AS_NODE"] = "1"  # VS Code and its Electron act as Node
@@ -91,10 +164,7 @@ def runtime() -> tuple[list[str], dict, Path]:
 
 
 def typescript_version(ts: Path) -> str:
-    try:
-        return json.loads((ts.parent.parent / "package.json").read_text(encoding="utf-8")).get("version", "?")
-    except (OSError, ValueError):
-        return "?"
+    return _package_version(ts.parent.parent)
 
 
 def _call(mode: str, script: Path, **extra) -> dict:

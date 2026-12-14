@@ -363,6 +363,39 @@ def newer_copy(plugin: Path = PLUGIN) -> tuple[str, Path] | None:
     return best
 
 
+FORWARDED = "PPP_FORWARDED_FROM"  # set by an old copy for the newest one it starts: the version it came from
+
+
+def forward_target(plugin: Path = PLUGIN) -> tuple[str, Path] | None:
+    """(version, tools/ppp.py) of the newest installed copy when this copy is an old one and should hand the command on
+    (decision of the user 14.12.2026). Reason: tool-call.txt names the copy whose hook ran last; when the hooks stop
+    running without a sign (company computer: none since 03.12.), every call without a hook went to that old copy,
+    ppp 0.31.0 beside an installed 0.34.13. None in a clone (it is pulled, not updated), when this copy was started by an
+    older one already (no loop) and with PPP_NO_FORWARD=1 (tests)."""
+    if os.environ.get("PPP_NO_FORWARD") or os.environ.get(FORWARDED):
+        return None
+    if (plugin / ".git").exists() or (plugin.parent / ".git").exists():
+        return None
+    found = newer_copy(plugin)
+    return (found[0], found[1] / "tools" / "ppp.py") if found else None
+
+
+def forward(argv: list[str], plugin: Path = PLUGIN, run=subprocess.run) -> int | None:
+    """Runs the command in the newest installed copy (forward_target) with this Python and returns its exit code; None
+    when there is none, then this copy runs the command itself. One line on stderr says so; the newest copy renews
+    tool-call.txt and the starter (ppp.py, FORWARDED)."""
+    target = forward_target(plugin)
+    if not target:
+        return None
+    version, tool = target
+    print(f"ppp: {VERSION} is an old copy; the command runs in the installed {version} ({tool}), which also renews "
+          f"{TOOL_CALL}", file=sys.stderr)
+    try:
+        return run([sys.executable, "-I", str(tool), *argv], env=dict(os.environ, **{FORWARDED: VERSION})).returncode
+    except OSError:
+        return None     # the newer copy did not start: this one runs the command as before
+
+
 def newer_copy_note(plugin: Path = PLUGIN) -> str | None:
     found = newer_copy(plugin)
     if not found:

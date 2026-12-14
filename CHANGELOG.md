@@ -2,6 +2,14 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.14 (2026-12-14)
+- ppp setup --install unter Linux mit dem Python des Systems (PEP 668, z. B. Debian 13): pip bricht auch mit --user an externally-managed-environment ab; ppp bleibt bei --user ohne virtuelle Umgebung und ergänzt --break-system-packages nur, wenn EXTERNALLY-MANAGED neben der Standardbibliothek liegt, und sagt es in der Ausgabe
+- ppp osts ohne VS Code: nach PPP_TYPESCRIPT und VS Code sucht ppp ein TypeScript in ~/.local/lib/ppp-typescript (npm install --prefix ~/.local/lib/ppp-typescript typescript@6), dann im globalen Ordner von npm (npm root -g)
+- ppp osts erkennt TypeScript 7 (npm latest seit 7.0, native Fassung ohne lib/typescript.js) und meldet es mit Version, verlangt TypeScript 6 (geprüft mit 6.0.3) und nennt den Befehl dazu
+- ppp check: Einträge in changes/ und decisions/ sortiert, die Meldungen sind auf jedem Dateisystem gleich (auf ext4 kam 002-b vor 002-a)
+- Eine alte Kopie gibt jeden Befehl an die neueste installierte Kopie weiter und meldet das in einer Zeile auf stderr. Die neueste Kopie schreibt ~/.ppp/tool-call.txt und den Starter neu. Anlass: Am Firmenrechner laufen die Hooks seit Dezember nicht mehr, weil die Organisation die Einstellung verwaltet. tool-call.txt blieb deshalb auf 0.31.0 stehen, obwohl 0.34.13 installiert war (Entscheidung des Nutzers 14.12.2026). Nicht in einem Klon, nicht zweimal hintereinander, nicht mit PPP_NO_FORWARD=1.
+- ppp setup --check misst „Hooks of the Agents view“ an der neuesten installierten Kopie statt an der eigenen Version. Aus der alten Kopie meldete es „ok“, obwohl seit dem Update kein Hook gelaufen war.
+
 ## 0.34.13 (2026-12-12)
 - ppp feedback ohne Chat ohne Invoke-Expression: die Zeile ruft mit python.exe den Starter ~/.ppp/ppp.py, den die Hooks und ppp setup neben tool-call.txt aktuell halten (bis 0.34.12 Invoke-Expression bzw. eval auf den Inhalt von tool-call.txt, gegen die Regel am Firmenrechner: kein iex aus Dateien; Entscheidung des Nutzers 12.12.2026)
 - Eintrag ppp feedback im Startmenü: ppp setup legt ihn an, sonst der erste Aufruf von ppp feedback aus einem Chat; eine Verknüpfung auf python.exe mit dem Starter, geschrieben über ctypes ohne PowerShell
