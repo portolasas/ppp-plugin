@@ -313,7 +313,7 @@ def block(found: list[str], project: Path | None) -> str:
     lines += [f"- {reason}" for reason in found]
     folder = f"File > Open Folder {project.resolve()}, then " if project is not None else ""
     lines.append("Do this now, before further work: finish the current step and commit, run `ppp checkpoint --pause` "
-                 "and show its card and start prompt. Tell the user in their language why a new chat is better here, "
+                 "and show its card, the start prompt after the answer \"New chat\". Tell the user in their language why a new chat is better here, "
                  f"and how: {folder}a new chat with the agent ppp picked in the agent picker, the start prompt pasted "
                  "in; the old chat can be archived. If the user wants to go on here anyway, go on"
                  + (", but only after they picked the agent ppp in this chat." if any("agent ppp" in r for r in found)

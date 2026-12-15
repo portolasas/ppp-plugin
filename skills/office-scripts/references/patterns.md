@@ -22,7 +22,7 @@ Each starts with the interfaces of the result and returns `status` (`ok` or `err
 
 ## Adapters
 1. **Inspect first:** real files of the source with a tool that shows their structure (for PDF: PyMuPDF on producer, version, filters, fonts, encodings, text operators). Write down the observed feature set at the top of the script.
-2. **Support exactly that**, plus what is cheap and certain beside it; **refuse the rest** with status `error` and the reason (another producer, compression, encryption, unknown fonts). A changed export format is then noticed, never read half. [B, BRRP 001: a PDF assumed to need Flate and CID fonts used neither]
+2. **Support exactly that**, plus what is cheap and certain beside it; **refuse the rest** with status `error` and the reason (another producer, compression, encryption, unknown fonts). A changed export format is then noticed, never read half. [B, pilot 001: a PDF assumed to need Flate and CID fonts used neither]
 3. **Port the reference one to one:** when a Python reference exists, mirror it function by function and keep its settings as constants at the top; a change of the rules goes into both. Watch details that differ between languages: `\b` is ASCII in JavaScript, Unicode in Python; dictionary order; `split(":", 1)`; slicing.
 4. **Test against the reference** with real files, fixed expected values beside it (so both cannot drift together), the refusals (another file, a compressed copy, an empty file) and result files from the tenant (local.md).
 

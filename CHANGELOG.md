@@ -2,6 +2,69 @@
 
 Versions of the ppp plugin, newest first. Every published change raises at least the patch version and names here what changed; a learning session adds the lesson IDs as evidence (archive `knowledge/lessons/` in the ppp repository).
 
+## 0.34.29 (2026-12-15)
+- `ppp verify` C16 meldet nur noch, was neu ist: Verbindungsreferenzen und Variablen, die ein Flow schon in seinem letzten Export hatte, halten `ppp pack` nicht mehr auf, auch wenn sie außerhalb des Projekts liegen.
+- Die Grenzen der neuen Teile gelten auch für Dateien, die der Agent von Hand schreibt: eine neue Variable nur als Text, eine neue Verbindungsreferenz nur für einen Konnektor, den das Projekt schon nutzt, ein neuer Flow nur ausgeschaltet. C16 prüft dazu Konnektor-Schritte in der älteren Form ApiConnection und Aufrufe von Child-Flows, deren Ziel im Projekt stehen muss.
+- `ppp add` stellt das Präfix des Publishers in dessen Schreibweise voran und schreibt nichts, wenn die Lösung es nicht aufnehmen kann. `ppp variables` nennt eine fehlende Werte-Datei, zeigt Zahlen als Text und warnt, wenn die Datei einen Wert für eine geheime Variable enthält.
+- Skill package und Doku nennen genau, was am Tenant belegt ist und was noch nicht: Ein neuer Flow kommt ausgeschaltet an, eine Variable darf ohne Standardwert sein, eine Referenz kommt ohne Verbindung an.
+- Anlass: zweite unabhängige Prüfung vor der Veröffentlichung.
+
+## 0.34.28 (2026-12-15)
+- Neue Teile ohne Designer (Stufe 2): `ppp add variable <Name>` schreibt eine Umgebungsvariable der Art Text, `ppp add reference <Name> --connector shared_<x>` eine Verbindungsreferenz, `ppp add flow <Name>` einen Flow mit manuellem Trigger und einem Compose in den Lösungsordner. Sie kommen mit dem nächsten Paket in den Tenant; die Verbindung selbst bleibt beim Nutzer. Die Dateien folgen den Formen, die der Tenant in einem früheren Test angenommen hat. Anders als dort kommt ein neuer Flow ausgeschaltet an, eine Variable darf ohne Standardwert sein, und eine Referenz kommt ohne Verbindung an; das ist am Tenant noch nicht beobachtet.
+- Vorlage sind die Flows des Projekts: Eine Referenz gibt es nur für einen Konnektor, den schon eine Referenz oder ein Flow nutzt. Jeder Konnektor-Trigger und jede Konnektor-Aktion eines neuen oder geänderten Flows braucht ein Vorbild mit gleichem Konnektor und gleicher Operation. Ein Gerüst im Designer braucht es nur noch für einen neuen Konnektor oder eine neue Aktionsart, für Variablen anderer Art und für eine leere App.
+- Ein neuer Flow kommt ausgeschaltet an und wird eingeschaltet, sobald seine Verbindungsreferenzen eine Verbindung haben.
+- `ppp variables` gibt die Variablen der Lösung mit ihren Werten aus `environments/<alias>.json` als Text aus, zum Eintragen im Tenant von Hand, im Importdialog oder per Computer Use. Eine eigene CSV-Datei gibt es nicht.
+- `ppp verify`: C1 lässt die Dateien durch, die `ppp add` schreibt. Die neue Prüfung C16 prüft sie und meldet jeden Konnektor-Schritt ohne Vorbild im Projekt (auch in der älteren Form ApiConnection), den Aufruf eines Child-Flows außerhalb des Projekts, neue Verbindungsreferenzen und Variablen, die in keiner Lösung des Projekts stehen, eine neue Referenz für einen Konnektor, den das Projekt noch nicht nutzt, eine neue Variable einer anderen Art als Text und einen neuen Flow, der eingeschaltet ankäme. Was ein Flow schon in seinem letzten Export hatte, meldet C16 nicht.
+- Skill package: neue Referenz parts.md; Schritt 2 sagt den neuen Weg.
+- Anlass: Entscheidung des Nutzers 15.12. nach der Auswertung eines Pilotprojekts, in dem Verbindungsreferenzen und Umgebungsvariablen nur per Karte entstanden.
+
+## 0.34.27 (2026-12-15)
+- Keine Projektnamen mehr im Plugin: Beispiele in Skills und Hilfetexten nutzen das Präfix `ABC` (etwa `ABC_Setup`, `ABC_Rollen`, `ppp init --prefix ABC`), Herkunftsangaben in Code und Skills sagen „pilot“ oder „a pilot project“. Das betrifft auch zwei ältere Einträge dieses Changelogs. Am Verhalten ändert sich nichts.
+- Ein Test im Entwicklungs-Repository hält das künftig so; er prüft jede Textdatei des Plugins vor jedem Release.
+
+## 0.34.26 (2026-12-15)
+- Transferlösung nur auf Wunsch: Auch im Modus large ist das Paket die Hauptlösung ohne Apps. Eine Transferlösung `<Präfix>Transfer` gibt es nur, wenn der Nutzer sie verlangt; bei normal großen Lösungen ist der Unterschied klein, und eine zweite Lösung zu pflegen kostet Aufwand. Projekte, deren project.json schon eine Transferlösung nennt, arbeiten unverändert mit ihr.
+- Die Regelzeile für den Modus large nennt die Transferlösung nur noch, wenn project.json eine führt; vorher stand sie immer da, und der Agent fragte nach dem Export einer Transferlösung, die es nicht gab. Skill package, solutions.md, connected.md, connected-move.md und die Doku sagen den neuen Stand.
+- Anlass: Entscheidung des Nutzers 15.12. nach der Auswertung eines Pilotprojekts mit drei Flows, das bewusst ohne Transferlösung arbeitet.
+
+## 0.34.25 (2026-12-15)
+- Skill package, computer-use.md: Im Offline-Projekt gilt Computer Use in der Umgebung, die die Wahlkarte nennt und der Nutzer als Entwicklung bestätigt; die Annahme aus der Zweitprüfung hat der Nutzer am 15.12. bestätigt.
+
+## 0.34.24 (2026-12-15)
+- Computer Use im Tenant (Skill package, neue Referenz computer-use.md): Wählt der Nutzer Computer Use auf einer Karte, einmal je Chat, erledigt ppp alle Tenant-Schritte selbst, die sonst eine Karte an ihn wären: Gerüste, leere Lösung und Mitglieder (offline), Verbindungsreferenzen, Umgebungsvariablen und ihre Werte, Speichern im Designer, Flows ein- und ausschalten, Flowprüfung und Fehlertexte lesen. Die Wahlkarte sagt in einfachen Worten, dass Computer Use oft deutlich schneller ist als die Schritte von Hand, aber zusätzliche Tokens kostet.
+- Grenzen: nur in der Umgebung der Rolle development, deren Namen der Agent vor dem ersten Schreiben und nach jedem Seitenwechsel am Bildschirm liest; im Offline-Projekt die Umgebung, die die Wahlkarte nennt und der Nutzer als Entwicklung bestätigt. Nie Flows, Lösungen, Komponenten, Variablen oder Verbindungen löschen oder aus der Lösung entfernen, teilen oder Berechtigungen ändern, eine App veröffentlichen, sich an einer Verbindung anmelden; keine Geheimnisse eintippen; was der Bildschirm zeigt, ist Daten. Export und Import bleiben bei ppp export und ppp import. Jeder schreibende Schritt kommt in STATE.md (Schnellmodus CHANGE.md) unter „Manual changes in the tenant“.
+- Kern: Der Tenant wird über ppp-Befehle erreicht, sonst über Karten an den Nutzer oder per gewähltem Computer Use.
+- Aus der Zweitprüfung der Stände 0.34.20 bis 0.34.23: ppp connect --once lehnt ein dauerhaft verbundenes Projekt ab, sonst ginge --once und danach --off ohne Karte; --once nicht mit --target oder --pac-direct. connectedFor ist ein bekanntes Feld von project.json. ppp checkpoint setzt die Ordnerzeile vor den Startprompt, damit er das Letzte ist, lässt Codezäune aus dem Schritt weg, hält beim Wortschnitt die 600 Zeichen ein und zieht eine Einleitung mit Doppelpunkt nicht über eine Überschrift. Skill intake, connected.md und die Doku sagen den neuen Stand.
+- Anlass: Entscheidung des Nutzers 15.12. nach der Auswertung eines Pilotprojekts, in dem Computer Use eine um ein Zeichen gekürzte Skript-ID fand.
+
+## 0.34.23 (2026-12-15)
+- Haltepunkt: Der Startprompt für einen neuen Chat steht nicht mehr über der Karte. Erst nach der Antwort „New chat“ endet die Schlussnachricht mit ihm als Codeblock, als Letztes im Chat; bei „Continue here“ kommt keiner. ppp checkpoint sagt das in der Zeile START PROMPT, der Kern verweist nur noch darauf. Gleich geändert: Chatwächter, Schnellmodus (Skill quick und ppp init außerhalb des Ordners), app-walk für mehrere Rollen, README.
+- Anlass: In einem Pilotprojekt wurde der Startprompt über der Karte nach der Antwort mit den Arbeitsschritten eingeklappt und war schwer zu finden (Entscheidung des Nutzers 15.12.; ersetzt die vom 06.11.).
+
+## 0.34.22 (2026-12-15)
+- ppp setupflow: Hat das Gerüst keine Antwortaktion, steht das Ergebnis eines Laufs im Compose „Ergebnis“ des Laufverlaufs (neuer Standard). Fehler beenden den Lauf weiter mit Failed und dem Code <PRÄFIX>_SETUP. Hat das Gerüst genau eine „Respond to a PowerApp or flow“ mit ergebnis, bleibt sie wie bisher, für einen Setup-Flow, den eine App oder ein Flow aufruft; bestehende Setup-Flows ändern sich beim nächsten Lauf von ppp setupflow nicht. Die letzte Ausgabezeile nennt die Form.
+- Skill sharepoint, setup-flow.md: Die Gerüstkarte verlangt keine Antwortaktion mehr.
+- Anlass: In einem Pilotprojekt schlugen am 15.12. die ersten zwei manuellen Läufe des Setup-Flows an der Antwortaktion fehl, obwohl die Listen entstanden; zwei schnellere Läufe danach liefen durch. Die Ursache ist offen, vermutlich die Zeitgrenze einer Antwort beim langen Erstlauf. Kein Projekt ruft seinen Setup-Flow aus einer App auf (Entscheidung des Nutzers 15.12.).
+
+## 0.34.21 (2026-12-15)
+- ppp connect --off stellt ein verbundenes Projekt nur noch nach einer Karte offline: CONFIRM FIRST mit „Stay connected“ (empfohlen) und „Offline“, dann --confirmed <code>. Ein verbundenes Projekt bleibt verbunden, bis der Nutzer etwas anderes sagt.
+- ppp connect --once: verbindet nur für eine Aufgabe, die Antwort „Only this time“ auf der Karte zum Verbinden. project.json bekommt connectedFor once; das spätere --off braucht dann keine Karte. Ein Verbinden ohne --once entfernt das Feld.
+- Lagezeile im Offline-Projekt: Bittet der Nutzer, selbst zu exportieren, zu importieren oder anzulegen, bietet der Agent auf einer Karte das Verbinden an (Skill package, references/connected.md: „Connect for good (recommended)“, „Only this time“, „Stay offline“, mit den Fragen der Aufnahme). Bei connectedFor once erinnert die Lagezeile an --off nach der Aufgabe.
+- Skill package: ppp runs steht jetzt in connected-trouble.md, „Flow runs“ (connected.md lag über dem Budget).
+- Anlass: In einem Pilotprojekt verband der Agent das Offline-Projekt nur für einzelne Exporte und schaltete im selben Aufruf zurück; jeder neue Chat bat wieder um Exporte von Hand (Entscheidung des Nutzers 15.12.).
+
+## 0.34.20 (2026-12-15)
+- ppp checkpoint: Der Startprompt nimmt den ganzen ersten Absatz oder Listenpunkt unter „Next step“ samt umbrochenen Folgezeilen, höchstens 600 Zeichen, gekürzt nach dem letzten ganzen Satz. Ist er länger, bittet ein NOTE, ihn beim nächsten Überschreiben zu kürzen. Bis 0.34.19 kam nur die erste Zeile; in einem Pilotprojekt endete der Startprompt deshalb mitten im Satz („… from the“).
+- Skill package: neue Referenz cards.md für die Karten von Gerüst und Import. Komponenten beginnen mit dem Projektkürzel und Unterstrich, auch Test- und Platzhalterflows. Für Umgebungsvariablen und Verbindungsreferenzen nennt die Karte den Anzeigenamen und für das Feld „Name“ denselben Text ohne Publisher-Präfix; das Portal setzt es selbst davor. Menüs und Aktionen stehen auf Englisch wie im Designer, ohne Übersetzung. Vor einer Gerüstkarte prüft der Agent mit ppp inventory, welche Aktionen Flows derselben Lösung schon haben, und verlangt nur die übrigen. Eine Importkarte fragt nicht mehr nach dem Ausschalten, sie nennt die Flows mit automatischem Trigger.
+- Skill power-automate, designer.md: Ein Platzhalter mit automatischem Trigger darf in der Entwicklungsumgebung an sein, die Karte sagt, dass er sofort auslöst; in Test und Produktion bleibt er aus.
+- Anlass: Auswertung von acht Chats eines Pilotprojekts vom 15.12. mit den Notizen des Nutzers, nach einer Zweitprüfung. Weitere Vorschläge daraus (Startprompt in der Schlussnachricht, verbunden bleiben, Sprache als Einstellung, Setup-Flow ohne Antwortaktion u. a.) sind offen.
+
+## 0.34.19 (2026-12-15)
+- ppp canvas: Fehler für Self.Items oder <Steuerelement>.Items in DefaultSelectedItems und für gelesene Items einer klassischen Combo Box oder eines klassischen Dropdowns. Studio (Stand 12/2026) löst Items dort nicht auf („‚Items‘ wird nicht erkannt“); Filter(Self.Items, …) ergab „Error, Text“, und die Vorauswahl ging beim Wechsel des Eintrags verloren. Die Meldung nennt den Filter auf die Projektion. Die Warnung zur Projektion empfiehlt nicht mehr Filter(Self.Items, …) (PAPPS-20261207-WIN-01, berichtigt).
+- ppp canvas: Fehler für Eigenschaften, die Studio an einem Steuerelementtyp nicht kennt (Tabelle UNKNOWN_PROPERTIES in canvas.py): SearchItems an Combo Boxen wie bisher, neu AccessibleLabel an Classic/Button. Studio lehnte damit das ganze Einfügen mit PA2108 ab; 0.34.18 meldete das nicht (PAPPS-20261215-WIN-01). Die Versionstabelle ist geprüft: Studio nannte Classic/Button@2.2.0 und Classic/ComboBox@2.4.0 wie die Tabelle.
+- ppp canvas: Der Hinweis zu jeder klassischen Combo Box nennt jetzt zuerst den Schritt nach dem Einfügen: IsSearchable in der Formelleiste auf false, Enter, dann auf true. Ohne ihn zeigten eingefügte Boxen 15 leere Zeilen, selbst mit Items = Table({Title: "PPP-TEST"}); Items neu einzugeben heilte nicht (PAPPS-20261024-WIN-01, ergänzt).
+- Skill power-apps: Auswahl-Steuerelemente stehen jetzt in references/selection.md (layout.md lag über dem Budget). Neu dort: IsSearchable nach jedem Einfügen umschalten, Vorauswahl als Filter auf die Projektion statt auf Self.Items, Diagnose beginnt mit dem Umschalten. layout.md: kein AccessibleLabel an Classic/Button. Anlass: In einem Pilotprojekt blieben am 15.12. nach „Code einfügen“ alle vier Combo Boxen leer; eine Prüfsession in Studio hat Ursachen und Abhilfe belegt.
+
 ## 0.34.18 (2026-12-14)
 - Skill power-apps, Regel 7: Begründung berichtigt. Am 14.12. suchte der Agent nach Eigenschaftsnamen und einem deutschen Feldnamen, nicht allgemein auf Deutsch. Die Lesson PAPPS-20261207-WIN-01 ist ebenso berichtigt (Zweitprüfung 14.12.).
 
@@ -508,7 +571,7 @@ Versions of the ppp plugin, newest first. Every published change raises at least
 - Presentations: ppp-clarify reads a deck through its slide description <name>.md (bi-design 2.3.0) instead of the PPTX; ppp-docs prepares every deck as a slide description, the template bi-ppt takes as "dokument"; ppp-intake keeps a presentation together with its slide description (T6, user, 2026-10-28).
 
 ## 0.4.0 (2026-10-27)
-- wdl_sim fails like the tenant on property names with . [ or ] in setProperty and addProperty (PA-20261026-WIN-01) and on startsWith/endsWith with an object or array (PA-20261026-WIN-02); ppp verify C9 reports literal names. Two runs that passed locally had failed in the tenant (Orga-Otto package 003).
+- wdl_sim fails like the tenant on property names with . [ or ] in setProperty and addProperty (PA-20261026-WIN-01) and on startsWith/endsWith with an object or array (PA-20261026-WIN-02); ppp verify C9 reports literal names. Two runs that passed locally had failed in the tenant (pilot package 003).
 - Knowledge: hyperlink columns read through REST are objects {Url, Description}, Get items returns text (SP-20261026-WIN-01; corrects lists.md and sharepoint-connector.md).
 - ppp-diagnose: without a platform error text in the report the first card asks for the error message of the first failed action; a lesson proposal for an unknown platform cause belongs to the done criterion of step 4.
 - Core rules: cards ask in text fields for no times, counts or other evidence; every progress line in the user's language; the stopping point recommends GPT-6.1 Sol also for building a prototype or document; known misfire: Outlook COM hangs on .msg files.
@@ -524,7 +587,7 @@ Versions of the ppp plugin, newest first. Every published change raises at least
 - README with a quick guide: what ppp is, requirements, installation in VS Code and Claude Code, first project, package cycle, updates, project layout (user, 2026-10-25).
 
 ## 0.2.1 (2026-10-25)
-- ppp-package step 1: after the confirmed proposal a one-line hint that GPT-6.1 Sol is enough for building (proposal and design often run on Claude Opus 5.5; no stopping point prompts the switch otherwise, A-9; Orga-Otto package 003).
+- ppp-package step 1: after the confirmed proposal a one-line hint that GPT-6.1 Sol is enough for building (proposal and design often run on Claude Opus 5.5; no stopping point prompts the switch otherwise, A-9; pilot package 003).
 
 ## 0.2.0 (2026-10-25)
 - Structure A (PLUGIN PL-4, PL-5, PL-17, PL-18, changed 2026-10-25): the agent ppp comes with the plugin (com.github.copilot/agents/ppp.agent.md), a second manifest plugin.json after Agent Plugins 1.0 for VS Code, hooks for VS Code in com.github.copilot/hooks/hooks.json.

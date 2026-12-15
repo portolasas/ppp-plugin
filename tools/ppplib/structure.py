@@ -620,7 +620,7 @@ def _validate_config(config: dict, rep: Report) -> None:
                       "Vorlagen or components/notes" + (f" (not: {', '.join(map(repr, bad[:3]))})" if bad else ""))
     known = {"structureVersion", "name", "prefix", "mode", "storage", "exchange", "modules", "solutions", "handbookLanguage",
              "trainingFormat", "environment", "confirmImport", "publisher", "proven", "teamId", "pacDirect", "fileLanguage",
-             "extraEntries"}
+             "extraEntries", "connectedFor"}
     extra = sorted(set(config) - known)
     near = {k: m[0] for k in extra for m in [difflib.get_close_matches(k.casefold(), [n.casefold() for n in known], 1, 0.8)] if m}
     for key, match in near.items():   # enviroment: the project would be offline, and the pac hook would let pac through

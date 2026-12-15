@@ -21,7 +21,7 @@ In a quick folder start at the step `CHANGE.md` names: no request yet → step 2
 4. `ppp init --mode quick --solution "<name>"`, connected with `--environment "<display name>" --role <role>`, for (b) with `--modules power-apps` or `power-bi`. A display name of the solution is fine: `ppp connect` turns it into the unique name. Without a folder argument init works in the opened folder when it is a quick folder (empty or only the material, in no git repository, not the home folder or Documents; OneDrive is fine), else it creates `<quickHome>/<solution>`; it moves the material to its place and derives a provisional prefix. Its output says where it worked.
 5. Connected: `ppp connect` (with `--project <folder>` for a folder created elsewhere). `AUTH`: a card, the user signs in (`pac auth create`) or the change runs offline (a).
 6. Write the request into `CHANGE.md` ("Current change: <title>", "Request" in two sentences) and commit in the quick folder.
-7. A folder created elsewhere: a card "open `<folder>` in VS Code and start a new chat there" with the start prompt as a code block above it. This chat goes no further.
+7. A folder created elsewhere: a card "open `<folder>` in VS Code and start a new chat there" after the answer the start prompt as a code block at the end of the reply. This chat goes no further.
 
 Done when the quick folder is committed with `project.json` and the request and the chat runs in it, or the user chose Project or Tools only.
 
@@ -35,7 +35,7 @@ Done when "Starting point" is filled and the user confirmed it.
 ## 3. Proposal
 1. Load the skill of the module. Fill the current change in `CHANGE.md`: request, confirmed edge cases and limits, critical scenarios with values, size before and after (actions and structure; repeat the existing structure for confirmation).
 2. A decision card confirms it. A **risky** change (migrates or deletes data, changes permissions or lists, rebuilds a flow in productive use) offers "Audit first" (skill audit) as the second option.
-3. Commit. Then the **one stopping point** of mode quick: `CHANGE.md` stands, so a new chat can continue; `ppp checkpoint` prints the card "New chat (recommended)", "Continue here" and the start prompt for the code block above it.
+3. Commit. Then the **one stopping point** of mode quick: `CHANGE.md` stands, so a new chat can continue; `ppp checkpoint` prints the card "New chat (recommended)", "Continue here" and the start prompt; after "New chat" it ends the reply as a code block.
 
 Done when the proposal is confirmed and committed.
 

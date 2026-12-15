@@ -1,6 +1,6 @@
 """Building blocks for canvas controls and YAML output (source code schema, formulas in en-US).
 
-Central building block of ppp (origin: project ReiRue). Project generators import it through `ppp run`; they do not
+Central building block of ppp (origin: a pilot project). Project generators import it through `ppp run`; they do not
 copy it. Control versions come from `versionen.py`: the central one, or a project's own next to its generator.
 
 Each block returns a dict {name, Control, Variant?, Properties, Children}. Colours only through the theme records

@@ -22,7 +22,7 @@ FIELD_TYPES = {"Text", "Note", "Number", "Integer", "Currency", "Boolean", "Date
 TOP_KEYS = {"schemaVersion", "version", "optionen", "hinweis", "generiert", "listen", "daten", "setup"}
 LIST_KEYS = {"titel", "beschreibung", "basis", "titelFeld", "felder"}
 FIELD_KEYS = {"name", "schemaXml", "werte"}
-# fields the optional setup parts write (ASUM pattern)
+# fields the optional setup parts write (pattern of a pilot project)
 RUN_LOG_FIELDS = ("Art", "Status", "Modus", "Start", "Ende", "Ergebnis", "Meldung")
 VERSION_FIELDS = ("Wert", "Beschreibung")
 ADMIN_FIELDS = ("Rolle", "Aktiv")

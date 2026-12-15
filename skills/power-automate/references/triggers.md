@@ -1,7 +1,7 @@
 # Triggers and environment variables
 
 ## Power Apps V2 and manual trigger
-- `@triggerOutputs()?['headers']?['x-ms-user-email']` gives the caller's UPN, also on a manual test in the designer ("Test › Manually") and on a manual trigger [B] (PA-20260927-MAC-01, PA-20260930-MAC-01; ASUM 2026-10-08).
+- `@triggerOutputs()?['headers']?['x-ms-user-email']` gives the caller's UPN, also on a manual test in the designer ("Test › Manually") and on a manual trigger [B] (PA-20260927-MAC-01, PA-20260930-MAC-01; pilot 2026-10-08).
 - Permission and owner checks belong server-side into the flow, through this header, never into an app parameter. [B]
 - Test flows with a role check in the designer first (input as text) before the app calls them; this saves a paste cycle in the app. Negative cases (another role) still need a second account through the app. [B]
 

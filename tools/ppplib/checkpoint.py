@@ -37,22 +37,68 @@ def _mark_path(root: Path) -> Path | None:
 PLACEHOLDER = re.compile(r"^<[^<>]*>$")     # <one or two sentences> of the template
 
 
-def _next_step(root: Path, quick: bool) -> str:
-    """The first line of the next step, without subheadings; empty while the template's placeholder stands there (final
-    review 26.11.: the start prompt said "go on with the next step: <one or two sentences>")."""
+STEP_LIMIT = 600                            # characters of the next step the start prompt carries
+BULLET = re.compile(r"^(?:[-*]|\d+[.)])\s+")
+
+
+def _entries(body: str) -> list[tuple[str, int]]:
+    """Paragraphs and list items of a section, each with its continuation lines joined (pilot 15.12.: STATE.md wrapped
+    "Next step" over eight lines and the start prompt ended "... from the"), with the number of the heading above it;
+    headings and code fences are left out (a fence in the prompt would break its code block)."""
+    entries: list[tuple[str, int]] = []
+    current: str | None = None
+    part = 0
+    for raw in body.splitlines():
+        line = raw.strip()
+        if line.startswith("```"):
+            continue
+        if not line or line.startswith("#"):
+            if current:
+                entries.append((current, part))
+            current = None
+            part += line.startswith("#")
+            continue
+        bullet = BULLET.match(line)
+        if bullet:
+            if current:
+                entries.append((current, part))
+            current = line[bullet.end():].strip()
+        else:
+            current = line if current is None else f"{current} {line}"
+    if current:
+        entries.append((current, part))
+    return entries
+
+
+def _shorten(text: str) -> tuple[str, bool]:
+    """At most STEP_LIMIT characters, cut after the last full sentence within it, else after a word."""
+    if len(text) <= STEP_LIMIT:
+        return text, False
+    head = text[:STEP_LIMIT]
+    end = max(head.rfind(". "), head.rfind("; "), head.rfind("! "), head.rfind("? "))
+    if end >= STEP_LIMIT // 3:
+        return head[:end + 1], True
+    head = text[:STEP_LIMIT - 4]
+    return (head.rsplit(" ", 1)[0] if " " in head else head) + " ...", True
+
+
+def _next_step(root: Path, quick: bool) -> tuple[str, bool]:
+    """The first paragraph or list item of the next step with its continuation lines, and whether it was cut to
+    STEP_LIMIT; empty while the template's placeholder stands there (final review 26.11.: the start prompt said "go on
+    with the next step: <one or two sentences>")."""
     name = "CHANGE.md" if quick else "STATE.md"
     try:
         text = (root / name).read_text(encoding="utf-8")
     except OSError:
-        return ""
-    body = structure._section(text, "Current change" if quick else "Next step")
-    lines = [line.strip().strip("-* ").strip() for line in body.splitlines()]
-    lines = [line for line in lines if line and not line.startswith("#")]
-    if not lines or PLACEHOLDER.match(lines[0]):
-        return ""
+        return "", False
+    entries = _entries(structure._section(text, "Current change" if quick else "Next step"))
+    if not entries or PLACEHOLDER.match(entries[0][0]):
+        return "", False
     # a lead-in is no step: a first line ending in "Next:" sent a new chat to a state of weeks before (learning
-    # session 01.12.), so the line after it comes along
-    return f"{lines[0]} {lines[1]}" if lines[0].endswith(":") and len(lines) > 1 else lines[0]
+    # session 01.12.), so the entry after it comes along, not across a heading
+    (first, part), rest = entries[0], entries[1:]
+    step = f"{first} {rest[0][0]}" if first.endswith(":") and rest and rest[0][1] == part else first
+    return _shorten(step)
 
 
 def _oversize(root: Path, name: str, quick: bool) -> str | None:
@@ -118,7 +164,10 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None,
             except ToolError as ex:
                 out.append(f"BACKUP FAILED: {ex}")
                 code = 1
-    step = _next_step(root, quick)
+    step, cut = _next_step(root, quick)
+    if cut:
+        out.append(f"NOTE: the next step in {state} is longer than {STEP_LIMIT} characters; the start prompt carries its "
+                   "first sentences. Shorten it to one or two sentences when you overwrite the file next.")
     if not step:
         out.append(f"NOTE: {state} names no next step yet (the template's text stands there): write it under "
                    f"\"{'Current change' if quick else 'Next step'}\", commit, then ppp checkpoint again; the start prompt "
@@ -151,8 +200,12 @@ def run(root: Path, after: str | None, pause: bool, now: datetime | None = None,
         folder = root.resolve()
         prompt = (f"Project {config.get('name') or folder.name} in {folder}: read STATE.md and go on with the next step: {step}"
                   if not quick else f"Quick folder {folder}: read CHANGE.md and go on: {step}")
-        out += ["START PROMPT for a new chat, shown unchanged as a code block above the card:", "```text", prompt, "```",
-                f"A new chat starts in that folder: File > Open Folder {folder}, then a new chat with the agent ppp."]
+        # user 15.12.: above the card the prompt was folded away with the steps of the turn; at the end it stays in sight
+        out += ["START PROMPT for a new chat, not above the card: only after the user answered \"New chat\", end your "
+                "closing message with the next line and then the prompt unchanged as a code block, the last thing in the "
+                "chat:",
+                f"A new chat starts in that folder: File > Open Folder {folder}, then a new chat with the agent ppp.",
+                "```text", prompt, "```"]
     if mark_path is not None and code == 0:
         head = gitutil.git(root, "rev-parse", "--verify", "HEAD", check=False).decode().strip()
         if head:

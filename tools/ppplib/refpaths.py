@@ -1,6 +1,6 @@
 """Action references must lie on a runAfter or enclosing-scope path.
 
-Origin: project Orga-Otto (tests/flows/pruefe_referenzpfade.py), taken over 2026-10-13. Finds references to actions
+Origin: a pilot project's reference check, taken over 2026-10-13. Finds references to actions
 that are no transitive runAfter predecessor in the reachable scope path; the designer rejects them on save with
 InvalidTemplate (lesson PA-20261012-MAC-01).
 """

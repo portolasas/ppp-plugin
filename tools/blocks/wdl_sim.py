@@ -1,6 +1,6 @@
 """Small simulator for Power Automate flows from a solution export (local only, no tenant).
 
-Central building block of ppp (origin: project ReiRue, extended in ASUM and Orga-Otto). Covers common action types and
+Central building block of ppp (origin: a pilot project, extended in two more). Covers common action types and
 WDL functions and a SharePoint replica for "Send an HTTP request to SharePoint" (REST, odata=verbose or nometadata, for
 the answer and for the body of a write) with a schema check from the list definition (default `components/sharepoint/schema.json` of the project).
 Project folder = environment variable PPP_PROJEKT (set by `ppp run`), otherwise the current folder. A missing function
@@ -458,7 +458,7 @@ def _vergleich(op):
 
 
 def _substring(kx, s, start, laenge=None):
-    """As in Power Automate: the start index must be below the text length, also for length 0 (ASUM run 2026-10-08)."""
+    """As in Power Automate: the start index must be below the text length, also for length 0 (pilot run 2026-10-08)."""
     if not isinstance(s, str):
         raise WdlFehler("substring() erwartet Text")
     if start < 0 or start >= len(s):
@@ -1005,7 +1005,7 @@ class SharePoint:
 
 
 class Site(SharePoint):
-    """SharePoint with list and field administration, for setup flows (origin: ASUM tests/flows/test_asum_setup.py).
+    """SharePoint with list and field administration, for setup flows (origin: the setup-flow tests of a pilot project).
 
     Lists exist only after POST _api/web/lists; fields after createfieldasxml; choice values and the Title index can be
     read and raised with MERGE. Items go through SharePoint. `vorhanden`: list -> {"basis", "felder"};
@@ -1220,7 +1220,7 @@ class Lauf:
         return rows
 
     def assert_visible(self, name):
-        """Only actions that have run (or were skipped) can be referenced (origin: Orga-Otto)."""
+        """Only actions that have run (or were skipped) can be referenced (origin: a pilot project)."""
         if name not in self.alle_namen:
             raise WdlFehler(f"unbekannte Aktion {name}")
         if name not in self.status:
@@ -1272,7 +1272,7 @@ class Lauf:
         return erledigt
 
     def _skip_children(self, action):
-        """Nested actions of a skipped action count as skipped (origin: Orga-Otto)."""
+        """Nested actions of a skipped action count as skipped (origin: a pilot project)."""
         for teil in _zweige(action):
             for name, child in teil.items():
                 self.status[name] = "Skipped"
@@ -1368,7 +1368,7 @@ class Lauf:
                     zweig, anderer = a.get("actions") or {}, (a.get("else") or {}).get("actions") or {}
                 else:
                     zweig, anderer = (a.get("else") or {}).get("actions") or {}, a.get("actions") or {}
-                for name, child in anderer.items():  # the branch not taken is Skipped (origin: Orga-Otto)
+                for name, child in anderer.items():  # the branch not taken is Skipped (origin: a pilot project)
                     self.status[name] = "Skipped"
                     self._skip_children(child)
                 res = self.ebene(zweig, kx)

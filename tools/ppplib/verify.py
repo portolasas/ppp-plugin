@@ -1,4 +1,4 @@
-"""Checks of a solution folder before packing (successor of PPP-CHECK C1–C11, plus C12–C15).
+"""Checks of a solution folder before packing (successor of PPP-CHECK C1–C11, plus C12–C16).
 
 The base is a git commit (default: the commit that brought the current solution version, see gitutil.base_commit).
 Flow checks C7–C13 and C15 (Office Scripts) run on changed flows; with check_all on every flow.
@@ -11,7 +11,7 @@ import re
 import xml.dom.minidom
 from pathlib import Path
 
-from . import flows, osts, refpaths
+from . import flows, osts, parts, refpaths
 from .gitutil import read_blobs, rel, tracked_files, version_of
 from .report import Report
 
@@ -442,14 +442,19 @@ def verify(root: Path, folder: Path, base: str, *, allowed: list[str] | None = N
     current = files_of(folder)
     data = {f: (folder / f).read_bytes() for f in current}
 
-    # C1 file set
+    # C1 file set; what ppp add writes passes here and C16 checks it (stage 2, user 15.12.)
     missing = [f for f in base_files if f not in data]
     extra = [f for f in current if f not in base_data]
-    if not missing and not extra:
-        rep.ok(f"C1 files: {len(current)} as in the base")
+    added = parts.added_parts(extra)
+    foreign = [f for f in extra if f not in added]
+    if not missing and not foreign:
+        rep.ok(f"C1 files: {len(current)} as in the base" + (f", {len(added)} of them new parts (ppp add)" if added else ""))
     else:
         rep.error("C1 files differ from the base. Missing: " + (", ".join(missing) or "-") + " | Added: "
-                  + (", ".join(extra) or "-") + ". New components come from the tenant via export.")
+                  + (", ".join(foreign) or "-") + ". New components come from ppp add (variable, reference, flow) or "
+                  "from the tenant via export.")
+    if added:
+        rep.info("C1 new parts (ppp add): " + ", ".join(added))
 
     # C2/C3 parse
     bad = 0
@@ -528,6 +533,9 @@ def verify(root: Path, folder: Path, base: str, *, allowed: list[str] | None = N
     for rn in retry_none:
         if rn not in retry_seen:
             rep.warn(f"C7 RetryNone action not found in the checked flows: {rn}")
+
+    # C16 new parts and connector steps from a template (user 15.12.)
+    parts.check(rep, root, folder, data, base_data, added, changed)
 
     # C14 apps stay outside the package (A-7, Ü-10)
     apps = canvas_apps(folder)

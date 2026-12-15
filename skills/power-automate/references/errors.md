@@ -48,3 +48,4 @@
 | C13 | every referenced action on a runAfter or scope path | error |
 | C14 | no app in the package (only with `--with-apps`) | error |
 | C15 | Run script actions: parameters that fit no script in `components/office-scripts/` (error); "Run script" from OneDrive, fixed site, library, workbook or script, a call per item of Apply to each (warning) — skill office-scripts | error / warning |
+| C16 | new parts of `ppp add` and new or changed flows: a connector trigger or action without a template in a flow of the project, a child flow outside the project, a new reference or variable in no solution, a new reference for a connector the project never used, a new variable other than Text, a new flow switched on (what the flow had in its last export is not reported) | error / warning |

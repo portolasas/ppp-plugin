@@ -678,7 +678,7 @@ def _init_quick(a, modules: list[str], connected: bool) -> int:
     if elsewhere:
         print(f"Created outside the opened folder ({elsewhere}). Next, in this order: "
               + f"write the request into {root / 'CHANGE.md'} and commit there; then a card: open {root} and start a new chat "
-              "there, with the start prompt as a code block. This chat goes no further.")
+              "there; after the answer the start prompt as a code block at the end of your reply. This chat goes no further.")
     registry.note(root)
     rep = structure.check(root)
     print(rep.text())
@@ -817,20 +817,25 @@ def cmd_connect(a) -> int:
         if not a.name:
             raise ToolError("ppp connect --target needs the display name of the move target: ppp connect \"<Name>\" --role "
                             "test|production --target.")
-        if a.off or a.pac_direct:
-            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off or "
-                            "--pac-direct, which belong to project.json.")
+        if a.off or a.pac_direct or a.once:
+            raise ToolError("ppp connect --target writes only environments/<target>.json: not together with --off, "
+                            "--once or --pac-direct, which belong to project.json.")
         print("\n".join(move.connect_target(root, a.name, role=a.role, imports=a.imports)))
         return 0
     if a.pac_direct:    # project.json only, no tenant call; allow after its card
-        if a.name or a.role or a.imports or a.off:
+        if a.name or a.role or a.imports or a.off or a.once:
             raise ToolError("ppp connect --pac-direct stands alone: the connection is set by another ppp connect.")
         lines = connected.set_pac_direct(root, a.pac_direct, a.confirmed)
         print("\n".join(lines))
         return 1 if lines and lines[-1].startswith("CONFIRM FIRST") else 0
-    if a.confirmed is not None:
-        raise ToolError("--confirmed belongs to --pac-direct here.")
-    lines = connected.connect(root, a.name or None, a.role, off=a.off, imports=a.imports)
+    if a.confirmed is not None and not a.off:
+        raise ToolError("--confirmed belongs to --pac-direct or --off here.")
+    if a.once and a.off:
+        raise ToolError("--once connects for one task; --off ends it.")
+    lines = connected.connect(root, a.name or None, a.role, off=a.off, imports=a.imports, once=a.once, confirmed=a.confirmed)
+    if lines and lines[0].startswith("CONFIRM FIRST"):
+        print("\n".join(lines))
+        return 1
     if not a.off and load_config(root).get("mode") != "quick":  # the publisher of the settings there (ERWEITERUNGEN A.1);
         lines += publisher.connect_lines(root, tenant.environment(root))   # mode quick has the solution's only (SM-13)
     print("\n".join(lines))
@@ -894,6 +899,31 @@ def cmd_tenant(a) -> int:
     if a.environment or a.connections:  # a move target, or the connections to bind (ERWEITERUNGEN C.1)
         return move.status(root, a.environment or None, a.connections, a.log, a.values, a.write)
     return connected.status(root, a.log, a.values, a.write)
+
+
+def cmd_add(a) -> int:
+    from . import parts
+    root = find_root(a.project)
+    if a.kind != "reference" and a.connector:
+        raise ToolError("--connector belongs to ppp add reference.")
+    if a.kind != "variable" and a.default is not None:
+        raise ToolError("--default belongs to ppp add variable.")
+    if a.kind == "variable":
+        lines = parts.add_variable(root, a.solution, a.name, a.display, a.default)
+    elif a.kind == "reference":
+        if not a.connector:
+            raise ToolError("ppp add reference needs --connector, e.g. shared_sharepointonline, as a flow of the project has it.")
+        lines = parts.add_reference(root, a.solution, a.name, a.display, a.connector)
+    else:
+        lines = parts.add_flow(root, a.solution, a.name)
+    print("\n".join(lines))
+    return 0
+
+
+def cmd_variables(a) -> int:
+    from . import parts
+    print("\n".join(parts.variables(find_root(a.project), a.solution, a.environment)))
+    return 0
 
 
 def cmd_members(a) -> int:
@@ -1149,7 +1179,7 @@ def cmd_setupflow(a) -> int:
     if len(candidates) != 1:
         raise ToolError(f"Expected one flow {wanted} in {gitutil.rel(root, folder)}/Workflows, found {len(candidates)}. "
                         "Create the scaffold in the designer (manual trigger with text input Phase, one Send an HTTP request "
-                        "to SharePoint, Respond to a PowerApp or flow with output ergebnis), export and unpack it.")
+                        "to SharePoint; the result goes into a Compose Ergebnis), export and unpack it.")
     flow_file = candidates[0]
     raw = flow_file.read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -1174,6 +1204,9 @@ def cmd_setupflow(a) -> int:
           f"{len(definition['listen'])} lists, setup parts: {', '.join(sorted(definition.get('setup') or {})) or 'none'}")
     if note:
         print(f"  Note: {note}")
+    print("  Result: " + ("the Compose Ergebnis in the run history." if response_t is None else
+                          "the response output ergebnis (the scaffold has Respond to a PowerApp or flow; a long first run "
+                          "failed there in a pilot, 15.12.: without a caller the Compose is the default)."))
     print(f"  Writing actions ({len(writing)}) have retryPolicy none. Check: ppp verify --retry-none {','.join(writing)}")
     return 0
 
@@ -1257,11 +1290,11 @@ def build_parser() -> argparse.ArgumentParser:
         c.add_argument("--all", action="store_true", help="check every flow, not only changed ones")
         c.add_argument("--with-apps", action="store_true", help="apps stay in the package (move to test or production only)")
 
-    c = command("verify", cmd_verify, "Check the solution folder against the base (C1-C15) without packing; "
+    c = command("verify", cmd_verify, "Check the solution folder against the base (C1-C16) without packing; "
                                       "a version not raised yet (C5) is only a hint, ppp pack raises it.")
     check_args(c)
 
-    c = command("pack", cmd_pack, "Set the version, check (C1-C15) and pack the solution (default: the transfer solution, else "
+    c = command("pack", cmd_pack, "Set the version, check (C1-C16) and pack the solution (default: the transfer solution, else "
                                   "the main solution) with pac to exchange/ with a report.")
     c.add_argument("--version", required=True, dest="version", help="new four-part version, e.g. 1.0.0.23")
     c.add_argument("--label", default="", help="short label in the file name")
@@ -1288,8 +1321,14 @@ def build_parser() -> argparse.ArgumentParser:
                         "(the hook stops them; default) or allow; writes project.json only; allow answers CONFIRM FIRST, "
                         "then the same command with --confirmed <code>")
     c.add_argument("--confirmed", nargs="?", const="", default=None, metavar="CODE",
-                   help="with --pac-direct allow: the code its CONFIRM FIRST line names, after the user's card")
-    c.add_argument("--off", action="store_true", help="make the project offline again; the environment file stays")
+                   help="with --pac-direct allow or --off: the code its CONFIRM FIRST line names, after the user's card")
+    c.add_argument("--off", action="store_true", help="make the project offline again after a card (CONFIRM FIRST, then "
+                                                      "--confirmed <code>); without a card only after --once; the "
+                                                      "environment file stays")
+    c.add_argument("--once", action="store_true", help="connect an offline project for one task only, the user's answer "
+                                                       "\"Only this time\" on the card to connect; ppp connect --off ends "
+                                                       "it without a card. A later ppp connect without --once makes it "
+                                                       "permanent: to refresh role or imports meanwhile, add --once again")
     c.add_argument("--target", action="store_true",
                    help="with a name and --role test or production: connect a move target, a second environment (the user "
                         "test, or production); writes only environments/<target>.json, project.json keeps its environment. "
@@ -1358,6 +1397,22 @@ def build_parser() -> argparse.ArgumentParser:
                    help="only list the connections there per connector of the main solution, with ID and status (no account); "
                         "reads only, not with --log, --values or --write")
 
+    c = command("add", cmd_add, "Write a new part into solution/<Name>/ without the designer: an environment variable (Text), "
+                                "a connection reference of a connector a flow of the project uses, or a flow with a manual "
+                                "trigger to build on. It reaches the tenant with the next package; the connection itself "
+                                "stays with the user. ppp verify C16 checks it.")
+    c.add_argument("kind", choices=("variable", "reference", "flow"), help="what to add")
+    c.add_argument("name", help="variable or reference: the name, the publisher's prefix is put before it unless it starts "
+                                "with it; flow: its name (letters, digits, _ and -)")
+    c.add_argument("--display", default="", help="display name (default: the name)")
+    c.add_argument("--default", default=None, help="variable: its default value (no secret)")
+    c.add_argument("--connector", default="", help="reference: the connector, e.g. shared_sharepointonline")
+
+    c = command("variables", cmd_variables, "The environment variables of the solution with their values from "
+                                            "environments/<alias>.json, as text for entering them in the tenant. Reads only.")
+    c.add_argument("--environment", default="", metavar="ALIAS",
+                   help="environments/<alias>.json to take the values from (default: the project's environment)")
+
     c = command("members", cmd_members, "Connected projects in mode large: list the members of the transfer solution, or add "
                                         "flows, environment variables and connection references of the main solution to it, "
                                         "each at its ID, a flow with its references and variables. Removing goes on a card.", False)
@@ -1379,7 +1434,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("path", nargs="?", default="", help="folder or .pa.yaml (default: components/power-apps/screens)")
     c.add_argument("--versions", default="", help="file with Type@Version entries (default: the project's generator/versionen.py, "
                                                   "else the central one); 'none' skips the check")
-    c.add_argument("--sources", default=None, help="data source patterns such as 'ASUM_*' (default: <prefix>_* from project.json)")
+    c.add_argument("--sources", default=None, help="data source patterns such as 'ABC_*' (default: <prefix>_* from project.json)")
     c.add_argument("--max", type=int, default=60, help="findings shown (default 60)")
     c.add_argument("--de", nargs="?", const="", default=None, metavar="FILE",
                    help="instead: convert App.Formulas from en-US to de-DE and check brackets (default file: "
@@ -1455,9 +1510,9 @@ def build_parser() -> argparse.ArgumentParser:
                                    "core folders, components/<module>/README.md); existing files stay untouched. --mode quick "
                                    "creates a quick folder for one change, --from-quick takes one up as a project.", epilog=EPILOG)
     c.add_argument("folder", nargs="?", default="", help="project folder (default: current folder)")
-    c.add_argument("--name", default="", help="project name, e.g. 'ASUM – Automatic SharePoint User Management' (mode quick: "
+    c.add_argument("--name", default="", help="project name, e.g. 'ABC – Room Booking' (mode quick: "
                                                "default the solution)")
-    c.add_argument("--prefix", default="", help="prefix before flows, lists and components, e.g. ASUM (mode quick: derived, "
+    c.add_argument("--prefix", default="", help="prefix before flows, lists and components, e.g. ABC (mode quick: derived, "
                                                 "provisional)")
     c.add_argument("--modules", default="", help="comma-separated: " + ", ".join(structure.MODULES))
     c.add_argument("--mode", default="medium", choices=structure.MODES,

@@ -52,8 +52,12 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
     elif mode == "small":
         out.append("Mode small: intake, clarification, planning and the first package run in this one chat; ppp checkpoint "
                    "says when a new chat helps. A package is the main solution without apps (ppp pack).")
-    elif mode == "large":
-        out.append("Mode large: a package carries the transfer solution <prefix>Transfer (ppp pack chooses it).")
+    elif mode == "large":   # the transfer solution only where project.json names one (user, 15.12.)
+        if any(isinstance(s, dict) and s.get("role") == "transfer" for s in config.get("solutions") or []):
+            out.append("Mode large: a package carries the transfer solution of project.json (ppp pack chooses it).")
+        else:
+            out.append("Mode large: a package is the main solution without apps (ppp pack); a transfer solution only "
+                       "when the user asks for one.")
     elif mode == "medium":
         out.append("Mode medium: a package is the main solution without apps (ppp pack).")
     if config.get("storage") == "local":     # mode quick keeps no backups (SCHNELLMODUS SM-14)
@@ -63,7 +67,9 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
         out.append("Storage with a remote: git pull at the start, push after each commit.")
     env = _environment(root, config)
     if env is None:
-        out.append("Offline: the user exports and imports by hand, guided by your tenant-step cards.")
+        out.append("Offline: the user exports and imports by hand, guided by your tenant-step cards. When the user asks "
+                   "you to export, import or create in the tenant yourself, offer on a card to connect the project "
+                   "(skill package, references/connected.md, \"Setting the connection\").")
     else:
         card = {"never": "ppp only reads there (imports never)", "card": "a card before each import",
                 "auto": "a card only on drift and the first import"}[tenant.imports_of(env, config)]
@@ -73,7 +79,9 @@ def lines(root: Path, config: dict, settings: dict | None = None) -> list[str]:
                        "own card")
         out.append(f"Connected to {env.get('name') or env['alias']} (role {env.get('role') or 'not set'}; {card}): you run "
                    "ppp export and ppp import and show only the cards they ask for; pac against the tenant only through "
-                   "ppp commands" + direct + ".")
+                   "ppp commands" + direct + "."
+                   + (" Connected for one task only (the user's choice): when it is done, ppp connect --off."
+                      if config.get("connectedFor") == "once" else ""))
     language = config.get("fileLanguage") or (settings or {}).get("language")
     if language:
         out.append(f"Files for people in {language}"

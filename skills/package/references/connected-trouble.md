@@ -39,3 +39,6 @@ Whatever fails before pac has handed the package over (an import, a restore, a c
 
 ## Restore
 `ppp import --restore` brings the newest backup (`exchange/tenant/<Name>/before_<version>.zip`) back, only on the user's decision: `CONFIRM FIRST`, then "Restore" and `--confirmed <code>`. The backup's components get their old content under a higher version; what an import added since stays, a new flow for example [B]. Apps need `--with-apps`. `ppp export` then shows later packages' changes as reverted.
+
+## Flow runs
+`ppp runs [<flow>] [--hours <n>] [--failed]` lists the runs of the project's flows: start (UTC), status, and code and error text of a failed run [B]. Read it before a card asks for a run's status or error; a run shows up 3 to 5 minutes after its start. It knows the run, not its actions: a run that ended `Succeeded` with a wrong result had its failure handled by a Catch, and what an action took and returned is in the run export (card).

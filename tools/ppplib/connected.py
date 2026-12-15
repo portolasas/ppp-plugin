@@ -118,8 +118,28 @@ def need_role(env: dict) -> None:
 
 
 # ------------------------------------------------------------------ ppp connect
+ONCE = "connectedFor"    # project.json: "once" while the user chose "Only this time" on the card to connect (15.12.)
+
+
+def _off(root: Path, path: Path, config: dict, alias: str, confirmed: bool | str | None) -> list[str]:
+    """ppp connect --off: only after a card, unless the user connected for one task only (user, 15.12.: in a pilot the
+    agent switched a project back to offline after every export, so each new chat asked for exports by hand again)."""
+    if config.get(ONCE) != "once":
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ok = cards.confirm("CONFIRM FIRST (offline again): the project is connected and stays so until the user says "
+                               "otherwise. Show a decision card: offline means the user exports and imports by hand again, "
+                               "guided by cards, also in every new chat; the answers \"Stay connected\" (recommended) and "
+                               f"\"Offline\". After \"Offline\": {cards.ASK}.", confirmed, [alias])
+        if not ok:
+            return out.getvalue().rstrip("\n").splitlines()
+    importlog.write_json(path, {k: v for k, v in config.items() if k not in ("environment", "confirmImport", ONCE)})
+    return [f"Offline again: the user exports and imports by hand, guided by cards. environments/{alias}.json stays as it is. "
+            "Commit project.json."]
+
+
 def connect(root: Path, name: str | None = None, role: str | None = None, *, off: bool = False,
-            imports: str | None = None) -> list[str]:
+            imports: str | None = None, once: bool = False, confirmed: bool | str | None = None) -> list[str]:
     """Connect the project to an environment by its display name, or refresh the connection it has: find the
     environment in the tenant, write its address, role and use into environments/<alias>.json and the alias into
     project.json, and say which solutions of the project are online (VERBUNDEN VB-2, VB-3, VB-11). The role comes from
@@ -133,9 +153,10 @@ def connect(root: Path, name: str | None = None, role: str | None = None, *, off
     if off:
         if not alias:
             return ["The project is offline already."]
-        importlog.write_json(path, {k: v for k, v in config.items() if k not in ("environment", "confirmImport")})
-        return [f"Offline again: the user exports and imports by hand, guided by cards. environments/{alias}.json stays as it is. "
-                "Commit project.json."]
+        return _off(root, path, config, alias, confirmed)
+    if once and alias and config.get(ONCE) != "once":   # review 15.12.: --once, then --off, would skip the card
+        raise ToolError("ppp connect --once connects an offline project for one task; this one is connected for good. "
+                        "Offline again only after the card of ppp connect --off.")
     known_file = root / "environments" / f"{alias}.json" if alias else None
     known = json.loads(known_file.read_text(encoding="utf-8-sig")) if known_file and known_file.is_file() else {}
     found = tenant.find_environment(name or known.get("name") or DEFAULT_ENVIRONMENT)
@@ -184,16 +205,20 @@ def connect(root: Path, name: str | None = None, role: str | None = None, *, off
     importlog.write_json(file, data)
     new = {}
     for key, value in config.items():
-        if key not in ("environment", "confirmImport"):
+        if key not in ("environment", "confirmImport", ONCE):
             new[key] = value
         if key == "storage":
             new["environment"] = alias
     new.setdefault("environment", alias)
+    if once:
+        new[ONCE] = "once"
     importlog.write_json(path, new)
     env = {"inUse": used, "role": role, "imports": data.get("imports"), tenant.CARRIED: data.get(tenant.CARRIED)}
     lines = [f"Connected to {found['name']}: environments/{alias}.json with its address, role {role}"
              + (", in productive use" if used else "") + f"; card before each import: {_card(env)}.",
              importlog.usual_line(root, alias)]
+    if once:
+        lines.append("Connected for this task only (the user's choice): when it is done, ppp connect --off, no card.")
     if "confirmImport" in config:
         lines.append(f"confirmImport removed from project.json: the card before an import follows imports in environments/{alias}.json "
                      + ("alone; confirmImport false meant no card here, so the file now says imports auto." if carried else

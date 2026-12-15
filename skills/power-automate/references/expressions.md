@@ -34,7 +34,7 @@
 - Inputs of a manual trigger are internally `text`, `text_1`, …; the mapping is in the code view. Multi-select or array inputs may need `@first(triggerBody()?['text'])`. [B]
 
 ## Text
-- `substring(text, 0, n)` fails on empty text, even with n = 0: the start index must be below the text length. Safe: `substring(concat(x,' '),0,min(length(x),n))`. [B] (ASUM, 2026-10-08)
+- `substring(text, 0, n)` fails on empty text, even with n = 0: the start index must be below the text length. Safe: `substring(concat(x,' '),0,min(length(x),n))`. [B] (pilot, 2026-10-08)
 - `startsWith` and `endsWith` expect text: an object fails the run ("expects its first parameter to be of type string. The provided value is of type 'Object'"). Read the text property first, e.g. `?['Url']` of a hyperlink value from REST [B] (PA-20261026-WIN-02). `wdl_sim` fails the same way.
 - VTT timing line: `trim()` the part after `-->` before cutting off the cue settings, otherwise `int()` fails on the leading blank [B]:
   `@first(split(trim(last(split(outputs('<Compose_TimingLine>'),'-->'))),' '))`

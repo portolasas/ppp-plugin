@@ -1,6 +1,6 @@
 # Setup flow
 
-Citizen-developer tenants usually lack PnP and site scripts. Lists are therefore created by one manual flow `<prefix>_Setup` that can run any number of times (pattern ASUM_Setup: imported and run twice in the tenant, 2026-10-08 [B]).
+Citizen-developer tenants usually lack PnP and site scripts. Lists are therefore created by one manual flow `<prefix>_Setup` that can run any number of times (pattern of a pilot project: imported and run twice in the tenant, 2026-10-08 [B]).
 
 ## `components/sharepoint/schema.json`
 The keys stay those of the former `listen_definition.json` (German keys, kept so that existing definitions and flows carry over):
@@ -31,7 +31,7 @@ The keys stay those of the former `listen_definition.json` (German keys, kept so
 `ppp setupflow --check` checks the file (and `ppp setupflow` before it writes): names, Name/StaticName, types, CHOICES and `werte`, prefix, start values against the fields, the fields the setup parts need.
 
 ## Build the flow
-1. Scaffold by the user (tenant-step card; created in Power Automate and taken into the solution as in [skill package step 2](../../package/SKILL.md)): instant flow `<prefix>_Setup` with a text input **Phase**, one "Send an HTTP request to SharePoint" whose Site Address is the environment variable of the site (one line on the card: if the variable cannot be picked, enter the address directly, save, then pick the variable), and "Respond to a PowerApp or flow" with one text output **ergebnis**. Export, `ppp unpack`.
+1. Scaffold by the user (tenant-step card; created in Power Automate and taken into the solution as in [skill package step 2](../../package/SKILL.md)): instant flow `<prefix>_Setup` with a text input **Phase**, one "Send an HTTP request to SharePoint" whose Site Address is the environment variable of the site (one line on the card: if the variable cannot be picked, enter the address directly, save, then pick the variable). No response action: the result goes into a Compose **Ergebnis** of the run history (user, 2026-12-15: the first two manual runs of a pilot failed at the response, the quicker ones after them passed; cause open). Only when an app or a flow calls the setup flow: "Respond to a PowerApp or flow" with one text output **ergebnis**, which `ppp setupflow` keeps. Export, `ppp unpack`. Where a flow of the project has that HTTP action, `ppp add flow` builds the scaffold instead, the action copied ([parts.md](../../package/references/parts.md)).
 2. `ppp setupflow` writes the logic from `schema.json` into the scaffold; every other byte of the file stays. It prints the writing actions; check with `ppp verify --retry-none <list>`.
 3. Test it locally with `wdl_sim.Site` (list and field administration in the simulator) in `tests/` via `ppp run`.
 
@@ -39,7 +39,7 @@ The keys stay those of the former `listen_definition.json` (German keys, kept so
 - Phase **Schema**: reads all list titles once; per list (Try/Catch, the others continue): creates the list if missing, raises the Title index, creates missing fields with `createfieldasxml`, adds missing choice values; result line `<list>: neu=<n>`. Then the schema version setting.
 - Phase **Daten**: per start-value block reads `ListItemEntityTypeFullName` (never guessed) and the existing keys, inserts only missing items (parallelism 5); result `<list>: vorhanden=<a>, neu=<n>`. Then the first admin.
 - **Alles** = Schema, then Daten. Another phase value: error, no write at all.
-- Never changes or deletes fields, lists or items (exception: the version setting). The response `ergebnis` is `OK: …` or `Fehler: …` on every path; with errors the run ends Failed afterwards.
+- Never changes or deletes fields, lists or items (exception: the version setting). The result (Compose `Ergebnis`, or the response `ergebnis`) is `OK: …` or `Fehler: …` on every path; with errors the run ends Failed afterwards.
 
 ## Tests
 | Test | Expectation |

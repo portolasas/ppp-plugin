@@ -15,7 +15,7 @@ All three are released together and carry one version.
 ## Before your first chat
 1. Work with the agent **ppp** on **GPT-6.2 Sol with the context size 272K** (Claude Opus 5.5 to clarify and plan), not on GPT-6 Luna, which misses ppp's rules, nor on GPT-6 Astra at about four times the price; `ppp setup` sets this up, and above 272K every request of a GPT model costs double.
 2. Say what you want: something new becomes a **project**, one change to something that exists runs in **quick mode**, chosen on a card; leave the plan and autopilot modes of VS Code off, because ppp plans itself and every switch of mode, model or agent rewrites the whole context of a chat.
-3. At each stopping point and after a long break (lunch, overnight, a reload of the window) start a **new chat** with the start prompt ppp shows above its card, not with your first prompt or `/ppp:intake` again: `STATE.md` and git carry the state.
+3. At each stopping point and after a long break (lunch, overnight, a reload of the window) start a **new chat** with the start prompt ppp shows at the end of its reply after you answer "New chat", not with your first prompt or `/ppp:intake` again: `STATE.md` and git carry the state.
 
 ## How ppp works
 It works **offline from solution exports**. The agent has no tenant access, no connector and no live API. It reads the exported files, writes flow JSON, screen YAML and list schemas, checks them and packs an importable solution. Everything in the tenant (creating a scaffold, exporting, importing, testing) you do yourself, guided by short cards with the expected result.
@@ -36,7 +36,7 @@ A project can be **connected** to one environment (`ppp connect`). Then the agen
 
   | Task | Commands |
   |---|---|
-  | Solution offline | `unpack`, `inventory`, `verify` (checks C1–C15), `pack` |
+  | Solution offline | `unpack`, `inventory`, `add`, `variables`, `verify` (checks C1–C16), `pack` |
   | Connected project | `connect`, `export`, `import`, `tenant`, `members`, `runs` |
   | Checks per module | `canvas` (screen YAML before "paste code"), `canvas --de` (App.Formulas to de-DE), `pbi` (Power BI as PBIP: `list`, `show`, `check`), `setupflow --check` (SharePoint lists), `osts` (Office Scripts: `check`, `run` locally, `new`, `pack`, `unpack`) |
   | Generators and tests | `run` (project scripts with the central building blocks and the flow simulator `wdl_sim`), `setupflow` |

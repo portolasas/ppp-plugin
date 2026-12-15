@@ -1,9 +1,12 @@
-"""Setup flow from components/sharepoint/schema.json (ANFORDERUNGEN T3, PLUGIN PL-15, ASUM pattern).
+"""Setup flow from components/sharepoint/schema.json (ANFORDERUNGEN T3, PLUGIN PL-15, pattern of a pilot project).
 
 The logic is written into the scaffold that the user created in the designer and exported: a manual trigger with the
-text input "Phase", one "Send an HTTP request to SharePoint" (its connection and site address are the template for
-every request) and one "Respond to a PowerApp or flow" with the output "ergebnis". Origin: ASUM
-komponenten/powerautomate/ASUM_Setup/build.py (imported and run twice in the tenant, 2026-10-08), generalized.
+text input "Phase" and one "Send an HTTP request to SharePoint" (its connection and site address are the template for
+every request). The result of a run stands in the Compose "Ergebnis" of the run history (user, 2026-12-15: in a pilot
+the first two manual runs failed at the response although the lists were created; the two quicker runs after them
+passed, so the cause is open, possibly the time limit of a response). A scaffold that has one "Respond to a PowerApp or
+flow" with the output "ergebnis" keeps it, for a setup flow an app or a flow calls. Origin: the
+build script of a pilot project's setup flow (imported and run twice in the tenant, 2026-10-08), generalized.
 
 Behaviour: phase Schema creates missing lists, sets the Title index, adds missing fields and missing choice values;
 phase Daten inserts start values only for missing keys and, optionally, the caller as first admin; Alles = both.
@@ -104,7 +107,7 @@ def meta(type_expression) -> str:
 
 def cut(x, length) -> str:
     """Text cut to at most `length` characters. substring() needs a start index below the text length, also for empty
-    text (ASUM run 2026-10-08), so a blank is appended and only the real length is read."""
+    text (pilot run 2026-10-08), so a blank is appended and only the real length is read."""
     s = f"string(coalesce({x},''))"
     return f"substring(concat({s},' '),0,min(length({s}),{length}))"
 
@@ -165,8 +168,9 @@ class ScaffoldError(Exception):
     pass
 
 
-def templates(workflow: dict) -> tuple[dict, dict, str, str | None]:
-    """(HTTP template, response template, internal key of the trigger input Phase, note on the site address)."""
+def templates(workflow: dict) -> tuple[dict, dict | None, str, str | None]:
+    """(HTTP template, response template or None for the Compose "Ergebnis", internal key of the trigger input Phase,
+    note on the site address)."""
     d = workflow["properties"]["definition"]
     http = [a for _, a, *_ in walk(d.get("actions") or {})
             if a.get("type") == "OpenApiConnection" and (a.get("inputs") or {}).get("host", {}).get("operationId") == "HttpRequest"
@@ -186,9 +190,9 @@ def templates(workflow: dict) -> tuple[dict, dict, str, str | None]:
         if not any(p in site for p in params):
             note = "site address is an expression without an environment variable (T8)"
     responses = [a for _, a, *_ in walk(d.get("actions") or {}) if a.get("type") == "Response"]
-    if len(responses) != 1:
-        raise ScaffoldError(f"exactly one 'Respond to a PowerApp or flow' expected, found {len(responses)}")
-    keys = list(((responses[0].get("inputs") or {}).get("body") or {}).keys())
+    if len(responses) > 1:
+        raise ScaffoldError(f"at most one 'Respond to a PowerApp or flow' expected, found {len(responses)}")
+    keys = list(((responses[0].get("inputs") or {}).get("body") or {}).keys()) if responses else ["ergebnis"]
     if keys != ["ergebnis"]:
         raise ScaffoldError(f"the response needs exactly one text output 'ergebnis', found {keys}")
     trigger = next(iter((d.get("triggers") or {}).values()), {})
@@ -196,7 +200,7 @@ def templates(workflow: dict) -> tuple[dict, dict, str, str | None]:
     phase = next((k for k, v in props.items() if v.get("title") == "Phase"), None)
     if not phase:
         raise ScaffoldError(f"the trigger needs a text input 'Phase', found {[v.get('title') for v in props.values()]}")
-    return copy.deepcopy(http[0]), copy.deepcopy(responses[0]), phase, note
+    return copy.deepcopy(http[0]), copy.deepcopy(responses[0]) if responses else None, phase, note
 
 
 def list_uri(item_expression, rest="") -> str:
@@ -208,7 +212,8 @@ def fixed_list_uri(title: str, rest="") -> str:
 
 
 # ------------------------------------------------------------------ the flow
-def build(definition: dict, prefix: str, http_template: dict, response_template: dict, phase_key: str) -> tuple[dict, list[str]]:
+def build(definition: dict, prefix: str, http_template: dict, response_template: dict | None,
+          phase_key: str) -> tuple[dict, list[str]]:
     """Actions of the setup flow and the names of the writing HTTP actions (retryPolicy none)."""
     setup = definition.get("setup") or {}
     run_list = setup.get("laufListe")
@@ -238,7 +243,7 @@ def build(definition: dict, prefix: str, http_template: dict, response_template:
     field_uri = list_uri(lst, "/fields/getbyinternalnameortitle('@{items('Schema_Feld')?['name']}')")
     values = "coalesce(items('Schema_Feld')?['werte'],json('[]'))"
     existing = "coalesce(body('Auswahl_lesen')?['d']?['Choices']?['results'],json('[]'))"
-    # beside Feld_anlegen_wenn_fehlt, not in its else branch: otherwise level 9 > 8 (ASUM package 1.0.0.22)
+    # beside Feld_anlegen_wenn_fehlt, not in its else branch: otherwise level 9 > 8 (pilot package 1.0.0.22)
     add_choices = {"Auswahl_pruefen": cond(
         {"and": [gt(expr("length(body('Feld_finden'))"), 0), eq(expr(f"empty({values})"), False)]},
         {"Auswahl_lesen": http("Auswahl_lesen", "GET", field_uri + "?$select=Choices"),
@@ -430,22 +435,26 @@ def build(definition: dict, prefix: str, http_template: dict, response_template:
         {"Phase_ungueltig": append("setupFehler", "Phase must be Schema, Daten or Alles")},
         prev="setupNeu")
 
-    response = copy.deepcopy(response_template)
-    response.pop("metadata", None)
-    response["inputs"]["body"] = {"ergebnis": expr(
-        "concat(" + status + ",': ',if(empty(variables('setupFehler'))," + result_text + "," + error_text + "))")}
-    response["runAfter"] = after("Phase_pruefen", ["SUCCEEDED", "FAILED", "TIMEDOUT", "SKIPPED"])
-    a["Antwort"] = response
+    summary = expr("concat(" + status + ",': ',if(empty(variables('setupFehler'))," + result_text + "," + error_text + "))")
+    if response_template is None:
+        result = "Ergebnis"
+        a[result] = {"type": "Compose", "inputs": summary}
+    else:
+        result = "Antwort"
+        a[result] = copy.deepcopy(response_template)
+        a[result].pop("metadata", None)
+        a[result]["inputs"]["body"] = {"ergebnis": summary}
+    a[result]["runAfter"] = after("Phase_pruefen", ["SUCCEEDED", "FAILED", "TIMEDOUT", "SKIPPED"])
     a["Abbruch_bei_Fehler"] = cond(gt(expr("length(variables('setupFehler'))"), 0), {"Fehler_beenden": {
         "type": "Terminate", "runAfter": {},
         "inputs": {"runStatus": "Failed", "runError": {"code": f"{prefix.upper()}_SETUP", "message": expr(error_text)}}}},
-        prev="Antwort")
+        prev=result)
     return lift_bodies(a), http.writing
 
 
 def replace_value(text: str, key: str, new, after_marker: str | None = None) -> str:
     """Replace the JSON value after `"<key>": ` (first one after the marker), indented like the export (CRLF);
-    every other byte of the file stays as it is (origin: ASUM paket.py)."""
+    every other byte of the file stays as it is (origin: a pilot project's packing script)."""
     marker = f'"{key}": '
     start = text.index(marker, text.index(after_marker) if after_marker else 0) + len(marker)
     _, length = json.JSONDecoder().raw_decode(text[start:])

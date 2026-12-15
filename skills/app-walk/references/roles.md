@@ -11,4 +11,4 @@ A guide shows every action from the session of the role that does it, with that 
 - A click on a control the role lacks stops the run, as does a disabled one. That is the check that the chapter fits the role; a step the role cannot do does not belong in its chapter, or it reveals a defect in the permissions.
 - Add `expect` with `absent` for what this role must not see, from `specs/`, so the walk also tests the permissions. A check that runs in a flow shows only by doing the step: follow SKILL.md, section 3.
 - `ppp guide <walks> --role "<name>"` builds the guide of one role from its walks (skill docs, [references/guide.md](../../docs/references/guide.md)).
-- A guide for several roles takes one chat per role: at the end of a role save the state, then the start prompt for the next role as a code block in the chat and below it a stopping-point card with "New chat (recommended)".
+- A guide for several roles takes one chat per role: at the end of a role save the state, then a stopping-point card with "New chat (recommended)"; after that answer the start prompt for the next role as a code block at the end of the reply.

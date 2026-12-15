@@ -263,20 +263,61 @@ def _combo_box(short: str, x: dict, props: dict, sources: re.Pattern | None, rep
         rep.warn(f"{where} :: Items reads {source} itself: a classic combo box bound to a SharePoint list showed blank, "
                  f"unselectable rows (twice, 7.12. and 14.12.). Project the column: Items =ForAll(SortByColumns({source}, "
                  f"\"Title\") As entry, {{Title: entry.Title}}), DisplayFields =[\"Title\"], DefaultSelectedItems "
-                 "=Filter(Self.Items, Title = <record>.<field>) (PAPPS-20261207-WIN-01)")
+                 f"=Filter(ForAll(SortByColumns({source}, \"Title\") As entry, {{Title: entry.Title}}), Title = "
+                 "<record>.<field>) (PAPPS-20261207-WIN-01)")
+
+
+# Properties Studio does not know on a control type: "paste code" then fails as a whole with PA2108 "Unknown property".
+# (type pattern, property, reason with the lesson); add a row only with the paste message as evidence, never guess.
+UNKNOWN_PROPERTIES = [
+    (re.compile(r"combobox@", re.I), "SearchItems",
+     "SearchItems is not part of the Source Code schema; the paste fails with PA2108 (PAPPS-20261024-WIN-01)"),
+    (re.compile(r"^classic/button@", re.I), "AccessibleLabel",
+     "AccessibleLabel is unknown on {type}; Studio rejects the whole paste with PA2108 (15.12.). Remove the line, a "
+     "classic button is announced by its Text (PAPPS-20261215-WIN-01)"),
+]
+
+# Classic selection controls whose Items Studio does not resolve when read (12/2026): "'Items' is not recognized",
+# for a combo box and a classic dropdown alike (PAPPS-20261207-WIN-01)
+ITEMS_UNREADABLE = re.compile(r"^classic/(combobox|dropdown)@", re.I)
+ITEMS_READ = re.compile(r"(?<![\w.'])('[^']+'|[A-Za-z_][A-Za-z0-9_]*)\.Items\b")
+
+
+def _items_read(where: str, key: str, plain: str, own_type: str, types: dict[str, str], rep: Report) -> None:
+    """Self.Items or <control>.Items: Studio does not resolve them; Filter(Self.Items, …) in DefaultSelectedItems gave
+    "Error, Text" and lost the default selection (15.12.). An error in DefaultSelectedItems and wherever the Items of a
+    classic combo box or dropdown are read."""
+    for m in ITEMS_READ.finditer(plain):
+        name = m.group(1).strip("'")
+        if name.lower() == "self":
+            read_type = own_type
+        elif name.lower() in types:
+            read_type = types[name.lower()]
+        else:
+            continue   # a record field or a control outside the checked files
+        if key.lower() != "defaultselecteditems" and not ITEMS_UNREADABLE.match(read_type):
+            continue
+        rep.error(f"{where} :: {m.group(0)} is not readable in Studio (\"'Items' is not recognized\"); Filter("
+                  f"{m.group(0)}, …) gave \"Error, Text\" and lost the default selection. Filter the projection itself: "
+                  "=Filter(ForAll(SortByColumns(<list>, \"Title\") As entry, {Title: entry.Title}), Title = "
+                  "<record>.<field>) (PAPPS-20261207-WIN-01)")
+        return
 
 
 def check(files: list[Path], versions: set[str] | None, sources: re.Pattern | None, rep: Report) -> tuple[int, int]:
     """Findings into the report; returns (controls, formulas)."""
     n_ctl = n_fx = 0
     filters = matched = 0
+    parsed = []
     for path in files:
-        short = path.name
         lines = path.read_bytes().decode("utf-8-sig").splitlines()
+        parsed.append((path, lines, *parse_yaml(lines)))
+    types = {x["name"].lower(): x["type"] for _, _, controls, _ in parsed for x in controls}
+    for path, lines, controls, props in parsed:
+        short = path.name
         for n, key, reason in plain_scalars(lines):
             rep.error(f"{short} :: line {n} {key} :: {reason} in a one-line value; YAML rejects or cuts it, the paste "
                       "fails: write the value as a block scalar `|-` (references/yaml.md)")
-        controls, props = parse_yaml(lines)
         for ctl, key, value in props:
             n_fx += 1
             where = f"{short} :: {ctl}.{key}"
@@ -288,6 +329,7 @@ def check(files: list[Path], versions: set[str] | None, sources: re.Pattern | No
             if problem:
                 rep.error(f"{where} :: {problem}")
             plain = re.sub(r'"([^"]|"")*"', '""', f)
+            _items_read(where, key, plain, types.get(ctl.lower(), ""), types, rep)
             if ";;" in plain:
                 rep.error(f"{where} :: ';;' in YAML; YAML is always en-US (comma format)")
             if key.lower() == "layoutmode":
@@ -365,13 +407,16 @@ def check(files: list[Path], versions: set[str] | None, sources: re.Pattern | No
                             rep.warn(f"{short} :: {x['name']} :: LayoutWrap with vertical child containers; the bar was "
                                      "invisible after pasting (PAPPS-20261007-MAC-01)")
                             break
-            if "combobox@" in x["type"].lower() and "searchitems" in props_lower:
-                rep.error(f"{short} :: {x['name']} :: SearchItems is not part of the Source Code schema; the paste fails "
-                          "with PA2108 (PAPPS-20261024-WIN-01)")
+            for pattern, prop, reason in UNKNOWN_PROPERTIES:
+                if pattern.search(x["type"]) and prop.lower() in props_lower:
+                    rep.error(f"{short} :: {x['name']} :: {reason.format(type=x['type'])}")
             if "combobox@" in x["type"].lower():
                 _combo_box(short, x, props_lower, sources, rep)
-                rep.info(f"{short} :: {x['name']} :: combo box: check DisplayFields after every paste; with a collection "
-                         "as Items prefer a checkbox list (PAPPS-20260930-MAC-01)")
+                toggle = ("after every paste toggle IsSearchable in the Studio formula bar: false, Enter, true; without "
+                          "it the box showed 15 blank rows, typing Items again did not heal it (PAPPS-20261024-WIN-01); "
+                          if x["type"].lower().startswith("classic/combobox@") else "")
+                rep.info(f"{short} :: {x['name']} :: combo box: {toggle}check DisplayFields after every paste; with a "
+                         "collection as Items prefer a checkbox list (PAPPS-20260930-MAC-01)")
     if sources and filters and not matched:
         rep.warn("delegation not checked: no Filter( reads a data source that matches the sources; name the lists with --sources")
     return n_ctl, n_fx
